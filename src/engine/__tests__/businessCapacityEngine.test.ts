@@ -55,7 +55,9 @@ describe('businessCapacityEngine', () => {
 
   test('daily rewarded capacity unlock can only be claimed once per local day', () => {
     const day = '2026-09-24';
-    const profile = { ...INITIAL_PROFILE, businessCapacity: 2 };
+    const profile = { ...INITIAL_PROFILE, adsRemoved: true, businessCapacity: 2 };
+    expect(canClaimBusinessCapacityReward(INITIAL_PROFILE, day)).toBe(false);
+    expect(claimBusinessCapacityReward(INITIAL_PROFILE, day)).toBeNull();
     expect(canClaimBusinessCapacityReward(profile, day)).toBe(true);
 
     const claimed = claimBusinessCapacityReward(profile, day);

@@ -53,7 +53,7 @@ export function unlockBusinessCapacity(profile: PlayerProfile): PlayerProfile | 
 }
 
 export function canClaimBusinessCapacityReward(profile: PlayerProfile, localDay: string): boolean {
-  return getBusinessCapacity(profile) < MAX_BUSINESS_CAPACITY
+  return profile.adsRemoved && getBusinessCapacity(profile) < MAX_BUSINESS_CAPACITY
     && profile.businessCapacityRewardClaimDate !== localDay;
 }
 

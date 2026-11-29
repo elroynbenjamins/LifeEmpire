@@ -25,6 +25,7 @@ import {
   BUSINESS_PROJECT_SLOT_2_GEM_COST, BUSINESS_UPGRADE_SLOT_2_GEM_COST,
   getBusinessProjectSlotLimit, getBusinessUpgradeSlotLimit,
 } from '../../src/engine/businessEngine';
+import { TEMPORARY_BUSINESS_SLOT_GEM_COST } from '../../src/constants/rewards';
 import type { MoraleActionTarget } from '../../src/engine/businessEngine';
 import { getEconomicCycleEffects, inflated } from '../../src/engine/economyEngine';
 import employeeRolesData from '../../src/data/employee_roles.json';
@@ -471,7 +472,7 @@ export default function BusinessDetailScreen() {
 
   const handleTemporarySlot = (kind: 'project' | 'upgrade') => {
     const free = getAdFreeSlotRewardUsage().available;
-    confirmAction('Temporary Slot 2', free ? 'Use your daily supporter benefit for one extra task?' : 'Spend 5 Gems to unlock one extra task?', () => {
+    confirmAction('Temporary Slot 2', free ? 'Use your daily supporter benefit for one extra task?' : `Spend ${TEMPORARY_BUSINESS_SLOT_GEM_COST} Gems to unlock one extra task?`, () => {
       const success = free ? claimAdFreeBusinessSlotReward(biz.id, kind)
         : kind === 'project' ? grantTemporaryBusinessProjectSlot(biz.id) : grantTemporaryBusinessUpgradeSlot(biz.id);
       setSlotBoostMessage({ kind, text: success ? 'Slot 2 is ready for one extra task.' : 'Slot unavailable or insufficient Gems.' });
@@ -2499,13 +2500,13 @@ export default function BusinessDetailScreen() {
               <Pressable
                 accessibilityRole="button"
                 hitSlop={10}
-                style={[styles.slotMiniButton, (!adFreeSlotReward.available && (profile.gems ?? 0) < 5) && styles.disabledRow]}
-                disabled={!adFreeSlotReward.available && (profile.gems ?? 0) < 5}
+                style={[styles.slotMiniButton, (!adFreeSlotReward.available && (profile.gems ?? 0) < TEMPORARY_BUSINESS_SLOT_GEM_COST) && styles.disabledRow]}
+                disabled={!adFreeSlotReward.available && (profile.gems ?? 0) < TEMPORARY_BUSINESS_SLOT_GEM_COST}
                 onPress={() => handleTemporarySlot('project')}
               >
                 <Ionicons name={adFreeSlotReward.available ? "gift-outline" : "diamond-outline"} size={12} color={Colors.info} />
                 <Text style={styles.slotMiniButtonText}>
-                  {adFreeSlotReward.available ? 'Daily Slot 2' : 'Temp · 5 Gems'}
+                  {adFreeSlotReward.available ? 'Daily Slot 2' : `Temp · ${TEMPORARY_BUSINESS_SLOT_GEM_COST} Gems`}
                 </Text>
               </Pressable>
             )}
@@ -2768,13 +2769,13 @@ export default function BusinessDetailScreen() {
                 <Pressable
                   accessibilityRole="button"
                   hitSlop={10}
-                  style={[styles.slotMiniButton, (!adFreeSlotReward.available && (profile.gems ?? 0) < 5) && styles.disabledRow]}
-                  disabled={!adFreeSlotReward.available && (profile.gems ?? 0) < 5}
+                  style={[styles.slotMiniButton, (!adFreeSlotReward.available && (profile.gems ?? 0) < TEMPORARY_BUSINESS_SLOT_GEM_COST) && styles.disabledRow]}
+                  disabled={!adFreeSlotReward.available && (profile.gems ?? 0) < TEMPORARY_BUSINESS_SLOT_GEM_COST}
                   onPress={() => handleTemporarySlot('upgrade')}
                 >
                   <Ionicons name={adFreeSlotReward.available ? "gift-outline" : "diamond-outline"} size={12} color={Colors.info} />
                   <Text style={styles.slotMiniButtonText}>
-                    {adFreeSlotReward.available ? 'Daily Slot 2' : 'Temp · 5 Gems'}
+                    {adFreeSlotReward.available ? 'Daily Slot 2' : `Temp · ${TEMPORARY_BUSINESS_SLOT_GEM_COST} Gems`}
                   </Text>
                 </Pressable>
               )}

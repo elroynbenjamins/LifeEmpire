@@ -45,7 +45,7 @@ import { getAchievementRewardSettlement } from '../engine/achievementEngine';
 import relationshipNamesData from '../data/relationship_names.json';
 import careerPathsData from '../data/career_paths.json';
 import companiesData from '../data/companies.json';
-import { GEM_CASH_RATE } from '../constants/rewards';
+import { GEM_CASH_RATE, INSTANT_EDUCATION_GEM_COST, TEMPORARY_BUSINESS_SLOT_GEM_COST } from '../constants/rewards';
 import {
   REMOVE_ADS_DAILY_GEM_REWARD_AMOUNT,
   getAdFreeEducationRewardUsage as getProfileAdFreeEducationRewardUsage,
@@ -175,7 +175,7 @@ interface GameStore extends GameState {
   selectNewGameSlot: (slot: number) => Promise<void>;
 
   enrollCourse: (courseId: string) => void;
-  speedUpEducationWithAd: () => boolean;
+  speedUpEducationWithAd: (expectedCourseId?: string, expectedCost?: number) => boolean;
   applyForJob: (jobId: string) => void;
   quitJob: () => void;
 
@@ -1316,13 +1316,14 @@ const useGameStore = create<GameStore>((set, get) => ({
     saveGame(extractGameState({ ...state, ...updates }), state.activeSlot);
   },
 
-  speedUpEducationWithAd: () => {
+  speedUpEducationWithAd: (expectedCourseId, expectedCost) => {
     const state = get();
-    if (!state.currentCourseId) return false;
+    if (!state.currentCourseId || (expectedCourseId && state.currentCourseId !== expectedCourseId)) return false;
     const course = (coursesData as any[]).find((item) => item.id === state.currentCourseId);
     if (!course) return false;
     const benefit = getProfileAdFreeEducationRewardUsage(state.profile).available;
-    const cost = benefit ? 0 : 10;
+    const cost = benefit ? 0 : INSTANT_EDUCATION_GEM_COST;
+    if (expectedCost !== undefined && expectedCost !== cost) return false;
     if ((state.profile.gems ?? 0) < cost) return false;
     const rewards = applyEducationRewards(state.skills ?? {}, state.knowledge ?? {}, course);
     const statistics = { ...(state.statistics ?? INITIAL_STATISTICS), coursesCompleted: (state.statistics?.coursesCompleted ?? 0) + 1 };
@@ -5268,8 +5269,8 @@ const useGameStore = create<GameStore>((set, get) => ({
     const activeCount = (business.activeProjects ?? []).filter((project) => !project.resolved).length;
     if (business.projectSlot2Unlocked || business.temporaryProjectSlot2 || activeCount !== 1) return false;
     businesses[idx] = { ...business, temporaryProjectSlot2: true };
-    if ((state.profile.gems ?? 0) < 5) return false;
-    const profile = { ...state.profile, gems: (state.profile.gems ?? 0) - 5 };
+    if ((state.profile.gems ?? 0) < TEMPORARY_BUSINESS_SLOT_GEM_COST) return false;
+    const profile = { ...state.profile, gems: (state.profile.gems ?? 0) - TEMPORARY_BUSINESS_SLOT_GEM_COST };
     set({ businesses, profile });
     saveProfile(profile);
     saveGame(extractGameState({ ...state, businesses }), state.activeSlot);
@@ -5298,8 +5299,8 @@ const useGameStore = create<GameStore>((set, get) => ({
     const activeCount = Number(!!business.activeUpgrade) + Number(!!business.secondaryActiveUpgrade);
     if (business.upgradeSlot2Unlocked || business.temporaryUpgradeSlot2 || activeCount !== 1) return false;
     businesses[idx] = { ...business, temporaryUpgradeSlot2: true };
-    if ((state.profile.gems ?? 0) < 5) return false;
-    const profile = { ...state.profile, gems: (state.profile.gems ?? 0) - 5 };
+    if ((state.profile.gems ?? 0) < TEMPORARY_BUSINESS_SLOT_GEM_COST) return false;
+    const profile = { ...state.profile, gems: (state.profile.gems ?? 0) - TEMPORARY_BUSINESS_SLOT_GEM_COST };
     set({ businesses, profile });
     saveProfile(profile);
     saveGame(extractGameState({ ...state, businesses }), state.activeSlot);

@@ -95,7 +95,7 @@ export default function BusinessCapacityPanel({ compact = false }: { compact?: b
             <GameButton compact accentColor={Colors.info} icon="gift-outline"
               label={rewardAvailable ? 'Claim Daily Company Slot' : 'Company Slot Claimed Today'}
               onPress={claimSupporterSlot} disabled={!rewardAvailable} />
-            <Text style={styles.adHelper}>Legacy supporter benefit: one permanent company slot per day, up to 10.</Text>
+            <Text style={styles.supporterHelper}>Legacy supporter benefit: one permanent company slot per day, up to 10.</Text>
           </>}
         </>
       )}
@@ -153,15 +153,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '900',
   },
-  orRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    marginVertical: 8,
-  },
-  line: { flex: 1, height: 1, backgroundColor: Colors.cardBorder },
-  orText: { color: Colors.textMuted, fontSize: 8, fontWeight: '900' },
-  adHelper: {
+  supporterHelper: {
     color: Colors.textMuted,
     fontSize: 9,
     textAlign: 'center',

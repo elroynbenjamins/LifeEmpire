@@ -1067,7 +1067,7 @@ export interface ActiveBusinessProject {
   neededRoll?: number;
   actualRoll?: number;
   projectName?: string;
-  /** True only for a project started using a one-use rewarded-ad second slot. */
+  /** True only for a project started using a one-use temporary second slot. */
   usesTemporarySlot?: boolean;
 }
 
@@ -1668,7 +1668,7 @@ export interface OwnedBusiness {
   /** Permanent second slots are purchased per business and capped at two total. */
   upgradeSlot2Unlocked?: boolean;
   projectSlot2Unlocked?: boolean;
-  /** Rewarded ads grant one temporary second-slot task, consumed on completion. */
+  /** Temporary second-slot purchases grant one extra task, consumed on completion. */
   temporaryUpgradeSlot2?: boolean;
   temporaryProjectSlot2?: boolean;
   locations?: BusinessLocation[];
@@ -1979,6 +1979,7 @@ export const INITIAL_GAME_STATE: GameState = {
 export interface PlayerProfile {
   totalXp: number;
   gems: number;
+  /** Legacy supporter entitlement; persisted key retained for existing purchases. */
   adsRemoved: boolean;
   processedPurchaseIds: string[];
   prestigePoints: number;
@@ -1988,13 +1989,13 @@ export interface PlayerProfile {
   /** Account-wide rewarded-gem usage shared by all save slots. */
   rewardedGemClaimDate?: string;
   rewardedGemClaimsToday?: number;
-  /** Remove Ads owners receive one ad-free temporary business Slot 2 claim per day. */
+  /** Legacy supporters receive one free temporary business Slot 2 claim per day. */
   adFreeSlotRewardClaimDate?: string;
-  /** Remove Ads owners receive one ad-free instant education completion per day. */
+  /** Legacy supporters receive one free instant education completion per day. */
   adFreeEducationRewardClaimDate?: string;
   /** Account-wide number of concurrently owned businesses allowed (2-10). */
   businessCapacity?: number;
-  /** One permanent rewarded/ad-free company-capacity unlock may be claimed per local day. */
+  /** One legacy supporter company-capacity unlock may be claimed per local day. */
   businessCapacityRewardClaimDate?: string;
   /** All achievement rewards (XP, PP and Gems) are account-wide and paid once per achievement ID. */
   rewardedAchievementIds?: string[];

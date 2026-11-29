@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Platform, Linking } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -26,7 +26,7 @@ export default function SupportScreen() {
   const claimDailyLoginReward = useGameStore((s) => s.claimDailyLoginReward);
   const cash = useGameStore((s) => s?.cash ?? 0);
   const [convertAmount, setConvertAmount] = useState('');
-  const [adMessage, setAdMessage] = useState('');
+  const [supporterMessage, setSupporterMessage] = useState('');
   const [storeProducts, setStoreProducts] = useState<Record<string, StoreProduct>>({});
   const [purchaseMessage, setPurchaseMessage] = useState('');
   const [purchasing, setPurchasing] = useState(false);
@@ -34,7 +34,7 @@ export default function SupportScreen() {
   const [activeTab, setActiveTab] = useState<'rewards' | 'store' | 'help'>('rewards');
 
   const gems = profile?.gems ?? 0;
-  const adUsage = getAdUsage?.() ?? { watchedToday: 0, remaining: 5, limit: 5, limitReached: false };
+  const adUsage = getAdUsage?.() ?? { watchedToday: 0, remaining: 0, limit: 0, limitReached: true };
   const storeAvailable = isNativeStoreAvailable();
   const adsRemoved = profile?.adsRemoved ?? false;
   const loginStatus = getDailyLoginStatus();
@@ -70,7 +70,7 @@ export default function SupportScreen() {
 
   const handleSupporterReward = useCallback(() => {
     const granted = grantAdReward?.() ?? false;
-    setAdMessage(granted ? 'Claimed 20 Gems!' : 'Daily supporter reward unavailable.');
+    setSupporterMessage(granted ? 'Claimed 20 Gems!' : 'Daily supporter reward unavailable.');
   }, [grantAdReward]);
 
   const handlePurchase = async (productId: string) => {
@@ -187,7 +187,7 @@ export default function SupportScreen() {
             <Ionicons name="gift" size={22} color={Colors.white} />
             <Text style={styles.rewardBtnText}>{adUsage.limitReached ? 'Claimed today' : 'Claim 20 Gems'}</Text>
           </Pressable>
-          {!!adMessage && <Text style={styles.adMsg}>{adMessage}</Text>}
+          {!!supporterMessage && <Text style={styles.supporterMessage}>{supporterMessage}</Text>}
         </GameCard>}
 
         {/* Convert Gems to Cash */}
@@ -278,13 +278,6 @@ const styles = StyleSheet.create({
   desc: { color: Colors.textSecondary, fontSize: 14, marginBottom: 12 },
   rewardBtn: { backgroundColor: Colors.premium, borderRadius: 12, padding: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   rewardBtnText: { color: Colors.white, fontSize: 16, fontWeight: '700' },
-  adSupportNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, backgroundColor: Colors.elevated, borderRadius: 10, padding: 12, marginBottom: 12 },
-  adSupportText: { flex: 1, color: Colors.textSecondary, fontSize: 13, lineHeight: 18 },
-  testAdLabel: { color: Colors.warning, fontSize: 12, fontWeight: '700', textAlign: 'center', marginBottom: 10 },
-  adDiagnosticMeta: { color: Colors.textMuted, fontSize: 11, lineHeight: 17, marginBottom: 8 },
-  adDiagnosticBtn: { alignSelf: 'flex-start', minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 7,
-    backgroundColor: Colors.premium, borderRadius: 9, paddingHorizontal: 12, marginBottom: 6 },
-  adDiagnosticBtnText: { color: Colors.white, fontSize: 12, fontWeight: '700' },
   privacyActions: { gap: 10 },
   disabledBtn: { opacity: 0.5 },
   packRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: Colors.elevated, borderRadius: 10, padding: 14, marginBottom: 8 },
@@ -297,11 +290,7 @@ const styles = StyleSheet.create({
   convertBtn: { backgroundColor: '#8B5CF6', borderRadius: 10, paddingHorizontal: 20, justifyContent: 'center' },
   convertBtnText: { color: Colors.white, fontSize: 14, fontWeight: '700' },
   convertPreview: { color: Colors.primary, fontSize: 13, marginTop: 8, textAlign: 'center' },
-  adMsg: { fontSize: 13, marginTop: 10, textAlign: 'center', fontWeight: '600' },
-  removeAdsRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  removeAdsCopy: { flex: 1 },
-  removeAdsTitle: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700', marginBottom: 4 },
-  removeAdsBenefit: { color: Colors.textMuted, fontSize: 11, lineHeight: 16, marginTop: 8 },
+  supporterMessage: { fontSize: 13, marginTop: 10, textAlign: 'center', fontWeight: '600' },
   restoreText: { color: Colors.primary, fontSize: 13, fontWeight: '700', marginTop: 10, textAlign: 'center' },
   purchaseMessage: { color: Colors.textSecondary, fontSize: 13, marginTop: 10, textAlign: 'center' },
   claimDot: { position: 'absolute', top: 8, right: 8, width: 10, height: 10, borderRadius: 5, backgroundColor: Colors.negative },
