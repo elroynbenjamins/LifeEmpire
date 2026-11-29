@@ -54,7 +54,7 @@ export async function purchaseProduct(productId: string) {
 }
 
 export async function restoreRemoveAds(): Promise<boolean> {
-  if (!iap) return false;
+  if (!iap) throw new Error('The store is not connected.');
   const purchases = await iap.getAvailablePurchases();
   return purchases.some((purchase) => purchase.productId === REMOVE_ADS_PRODUCT_ID);
 }
