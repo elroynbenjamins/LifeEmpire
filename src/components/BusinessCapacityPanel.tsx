@@ -5,6 +5,7 @@ import { Colors } from '../theme/colors';
 import useGameStore from '../store/gameStore';
 import GameCard from './GameCard';
 import GameButton from './GameButton';
+import { showGameDialog } from './GameDialog';
 import StatusPill from './StatusPill';
 import {
   canClaimBusinessCapacityReward,
@@ -24,14 +25,22 @@ export default function BusinessCapacityPanel({ compact = false }: { compact?: b
   const capacity = getBusinessCapacity(profile);
   const nextCost = getNextBusinessCapacityCost(profile);
   const isFull = capacity >= MAX_BUSINESS_CAPACITY;
-  const rewardAvailable = profile.adsRemoved && canClaimBusinessCapacityReward(profile, getLocalDayKey());
+  const rewardAvailable = canClaimBusinessCapacityReward(profile, getLocalDayKey());
   const currencyAffordable = !!nextCost
     && (profile.prestigePoints ?? 0) >= nextCost.prestigePoints
     && (profile.gems ?? 0) >= nextCost.gems;
 
   const buyWithCurrency = () => {
-    const success = purchaseSlot();
-    setMessage(success ? 'Permanent company slot unlocked.' : 'You need both the required PP and Gems.');
+    if (!nextCost || !currencyAffordable) return;
+    showGameDialog({
+      title: 'Unlock company slot?',
+      message: `Spend ${nextCost.prestigePoints} PP and ${nextCost.gems} Gems to unlock company slot ${nextCost.nextCapacity} permanently across all saves?`,
+      confirmText: 'Unlock',
+      onConfirm: () => {
+        const success = purchaseSlot(capacity);
+        setMessage(success ? 'Permanent company slot unlocked.' : 'Capacity or balance changed. Review the current offer.');
+      },
+    });
   };
 
   const claimSupporterSlot = () => {
