@@ -27,6 +27,7 @@ export default function SupportScreen() {
   const cash = useGameStore((s) => s?.cash ?? 0);
   const [convertAmount, setConvertAmount] = useState('');
   const [supporterMessage, setSupporterMessage] = useState('');
+  const [restoreMessage, setRestoreMessage] = useState('');
   const [storeProducts, setStoreProducts] = useState<Record<string, StoreProduct>>({});
   const [purchaseMessage, setPurchaseMessage] = useState('');
   const [purchasing, setPurchasing] = useState(false);
@@ -34,7 +35,7 @@ export default function SupportScreen() {
   const [activeTab, setActiveTab] = useState<'rewards' | 'store' | 'help'>('rewards');
 
   const gems = profile?.gems ?? 0;
-  const adUsage = getAdUsage?.() ?? { watchedToday: 0, remaining: 0, limit: 0, limitReached: true };
+  const supporterUsage = getAdUsage?.() ?? { watchedToday: 0, remaining: 0, limit: 0, limitReached: true };
   const storeAvailable = isNativeStoreAvailable();
   const adsRemoved = profile?.adsRemoved ?? false;
   const loginStatus = getDailyLoginStatus();
@@ -89,14 +90,16 @@ export default function SupportScreen() {
   };
 
   const handleRestore = async () => {
+    if (purchasing) return;
     try {
       setPurchasing(true);
+      setRestoreMessage('Checking previous purchases…');
       if (await restoreRemoveAds()) {
         setAdsRemoved();
-        setPurchaseMessage('Supporter benefits restored.');
-      } else setPurchaseMessage('No previous supporter purchase was found.');
+        setRestoreMessage('Supporter benefits restored. Open Rewards to claim your daily benefit.');
+      } else setRestoreMessage('No previous supporter purchase was found on this store account.');
     } catch {
-      setPurchaseMessage('Purchases could not be restored right now.');
+      setRestoreMessage('Purchases could not be restored right now. Please try again.');
     } finally {
       setPurchasing(false);
     }
@@ -172,7 +175,7 @@ export default function SupportScreen() {
         {activeTab === 'rewards' && (
           <>
         <GameCard title="Daily Login Reward">
-          <Text style={styles.desc}>Claim 10 gems once per day.</Text>
+          <Text style={styles.desc}>Everyone can claim 10 Gems once per day, across all save slots. No purchase needed.</Text>
           <Pressable style={[styles.rewardBtn, !loginStatus.available && styles.disabledBtn]} onPress={handleDailyLogin} disabled={!loginStatus.available}>
             <Ionicons name="gift" size={21} color={Colors.white} />
             <Text style={styles.rewardBtnText}>{loginStatus.available ? `Claim ${loginStatus.reward} gems` : 'Claimed today'}</Text>
@@ -182,10 +185,10 @@ export default function SupportScreen() {
         </GameCard>
 
         {adsRemoved && <GameCard title="Daily Supporter Reward">
-          <Text style={styles.desc}>Claim 20 Gems each day as a legacy supporter benefit.</Text>
-          <Pressable style={[styles.rewardBtn, adUsage.limitReached && styles.disabledBtn]} disabled={adUsage.limitReached} onPress={handleSupporterReward}>
+          <Text style={styles.desc}>Your previous purchase remains recognized. Claim 20 extra Gems, one education completion and one temporary project or upgrade slot each day across all saves. You can also claim one permanent company slot per day until the 10-company limit.</Text>
+          <Pressable style={[styles.rewardBtn, supporterUsage.limitReached && styles.disabledBtn]} disabled={supporterUsage.limitReached} onPress={handleSupporterReward}>
             <Ionicons name="gift" size={22} color={Colors.white} />
-            <Text style={styles.rewardBtnText}>{adUsage.limitReached ? 'Claimed today' : 'Claim 20 Gems'}</Text>
+            <Text style={styles.rewardBtnText}>{supporterUsage.limitReached ? 'Claimed today' : 'Claim 20 Gems'}</Text>
           </Pressable>
           {!!supporterMessage && <Text style={styles.supporterMessage}>{supporterMessage}</Text>}
         </GameCard>}
@@ -222,8 +225,10 @@ export default function SupportScreen() {
 
         {activeTab === 'store' && (
           <>
-        {storeAvailable && !adsRemoved && <GameCard title="Restore previous benefits">
-          <Pressable onPress={handleRestore} disabled={purchasing}><Text style={styles.restoreText}>Restore purchase</Text></Pressable>
+        {storeAvailable && <GameCard title="Previous purchases">
+          <Text style={styles.desc}>{adsRemoved ? 'Legacy supporter benefits are active.' : 'Previously supported Life Empire? Restore your permanent entitlement using the original store account.'}</Text>
+          {!adsRemoved && <Pressable accessibilityRole="button" onPress={handleRestore} disabled={purchasing}><Text style={styles.restoreText}>Restore purchase</Text></Pressable>}
+          {!!restoreMessage && <Text style={styles.purchaseMessage}>{restoreMessage}</Text>}
         </GameCard>}
         {/* Buy Gems */}
         <GameCard title="Purchase Gems">
