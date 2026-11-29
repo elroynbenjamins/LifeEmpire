@@ -5,6 +5,7 @@ import { Colors } from '../theme/colors';
 import useGameStore from '../store/gameStore';
 import GameCard from './GameCard';
 import GameButton from './GameButton';
+import { showGameDialog } from './GameDialog';
 import StatusPill from './StatusPill';
 import {
   canClaimBusinessCapacityReward,
@@ -30,8 +31,16 @@ export default function BusinessCapacityPanel({ compact = false }: { compact?: b
     && (profile.gems ?? 0) >= nextCost.gems;
 
   const buyWithCurrency = () => {
-    const success = purchaseSlot();
-    setMessage(success ? 'Permanent company slot unlocked.' : 'You need both the required PP and Gems.');
+    if (!nextCost || !currencyAffordable) return;
+    showGameDialog({
+      title: 'Unlock company slot?',
+      message: `Spend ${nextCost.prestigePoints} PP and ${nextCost.gems} Gems to unlock company slot ${nextCost.nextCapacity} permanently across all saves?`,
+      confirmText: 'Unlock',
+      onConfirm: () => {
+        const success = purchaseSlot(capacity);
+        setMessage(success ? 'Permanent company slot unlocked.' : 'Capacity or balance changed. Review the current offer.');
+      },
+    });
   };
 
   const claimSupporterSlot = () => {
@@ -95,7 +104,7 @@ export default function BusinessCapacityPanel({ compact = false }: { compact?: b
             <GameButton compact accentColor={Colors.info} icon="gift-outline"
               label={rewardAvailable ? 'Claim Daily Company Slot' : 'Company Slot Claimed Today'}
               onPress={claimSupporterSlot} disabled={!rewardAvailable} />
-            <Text style={styles.adHelper}>Legacy supporter benefit: one permanent company slot per day, up to 10.</Text>
+            <Text style={styles.supporterHelper}>Legacy supporter benefit: one permanent company slot per day, up to 10.</Text>
           </>}
         </>
       )}
@@ -161,7 +170,7 @@ const styles = StyleSheet.create({
   },
   line: { flex: 1, height: 1, backgroundColor: Colors.cardBorder },
   orText: { color: Colors.textMuted, fontSize: 8, fontWeight: '900' },
-  adHelper: {
+  supporterHelper: {
     color: Colors.textMuted,
     fontSize: 9,
     textAlign: 'center',
