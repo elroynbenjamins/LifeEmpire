@@ -102,10 +102,12 @@ export async function loadProfile(): Promise<PlayerProfile> {
   }
 }
 
-export async function saveProfile(profile: PlayerProfile): Promise<void> {
+export async function saveProfile(profile: PlayerProfile, requirePersistence = false): Promise<void> {
   try {
     await AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
   } catch (e) {
     console.error('Failed to save profile:', e);
+    // Billing must not acknowledge or consume a transaction before its reward is saved.
+    if (requirePersistence) throw e;
   }
 }
