@@ -259,7 +259,7 @@ interface GameStore extends GameState {
   unlockPrestigeBonus: (bonusId: string) => void;
 
   // Business
-  purchaseBusinessCapacitySlot: () => boolean;
+  purchaseBusinessCapacitySlot: (expectedCapacity?: number) => boolean;
   grantBusinessCapacityAdUnlock: () => boolean;
   foundBusiness: (typeId: string, customName: string | null) => void;
   ensureAcquisitionMarket: () => void;
@@ -3406,8 +3406,9 @@ const useGameStore = create<GameStore>((set, get) => ({
   },
 
   // ---- Business Actions ----
-  purchaseBusinessCapacitySlot: () => {
+  purchaseBusinessCapacitySlot: (expectedCapacity) => {
     const state = get();
+    if (expectedCapacity !== undefined && getBusinessCapacity(state.profile) !== expectedCapacity) return false;
     const next = purchaseBusinessCapacity(state.profile);
     if (!next) return false;
     set({ profile: next });
