@@ -29,6 +29,7 @@ export default function SupportScreen() {
   const [supporterMessage, setSupporterMessage] = useState('');
   const [restoreMessage, setRestoreMessage] = useState('');
   const [storeProducts, setStoreProducts] = useState<Record<string, StoreProduct>>({});
+  const [storeLoading, setStoreLoading] = useState(true);
   const [purchaseMessage, setPurchaseMessage] = useState('');
   const [purchasing, setPurchasing] = useState(false);
   const [loginMessage, setLoginMessage] = useState('');
@@ -64,7 +65,10 @@ export default function SupportScreen() {
         if (mounted) { setPurchasing(false); setPurchaseMessage(message); }
       },
     }).then((products) => {
-      if (mounted) setStoreProducts(Object.fromEntries(products.map((product) => [product.id, product])));
+      if (mounted) {
+        setStoreProducts(Object.fromEntries(products.map((product) => [product.id, product])));
+        setStoreLoading(false);
+      }
     });
     return () => { mounted = false; disconnectStore(); };
   }, [setAdsRemoved]);
@@ -75,6 +79,7 @@ export default function SupportScreen() {
   }, [grantAdReward]);
 
   const handlePurchase = async (productId: string) => {
+    if (purchasing || storeLoading || !storeProducts[productId]) return;
     if (!storeAvailable) {
       setPurchaseMessage('Purchases require the installed Google Play app; they are unavailable in Expo Go and web.');
       return;
@@ -90,7 +95,7 @@ export default function SupportScreen() {
   };
 
   const handleRestore = async () => {
-    if (purchasing) return;
+    if (purchasing || storeLoading) return;
     try {
       setPurchasing(true);
       setRestoreMessage('Checking previous purchases…');
@@ -227,20 +232,20 @@ export default function SupportScreen() {
           <>
         {storeAvailable && <GameCard title="Previous purchases">
           <Text style={styles.desc}>{adsRemoved ? 'Legacy supporter benefits are active.' : 'Previously supported Life Empire? Restore your permanent entitlement using the original store account.'}</Text>
-          {!adsRemoved && <Pressable accessibilityRole="button" onPress={handleRestore} disabled={purchasing}><Text style={styles.restoreText}>Restore purchase</Text></Pressable>}
+          {!adsRemoved && <Pressable accessibilityRole="button" onPress={handleRestore} disabled={purchasing || storeLoading} style={[styles.restoreButton, (purchasing || storeLoading) && styles.disabledBtn]}><Text style={styles.restoreText}>{storeLoading ? 'Connecting…' : 'Restore purchase'}</Text></Pressable>}
           {!!restoreMessage && <Text style={styles.purchaseMessage}>{restoreMessage}</Text>}
         </GameCard>}
         {/* Buy Gems */}
         <GameCard title="Purchase Gems">
-          <Text style={styles.desc}>{storeAvailable ? 'Prices below come directly from Google Play for your account region.' : 'Store prices are shown in the installed Google Play app.'}</Text>
+          <Text style={styles.desc}>{!storeAvailable ? 'Purchases are available in the installed Google Play app.' : storeLoading ? 'Loading regional store prices…' : 'Prices are supplied by Google Play for your account region. Unavailable packs cannot be purchased.'}</Text>
           {GEM_PRODUCTS.map((pack) => (
-            <Pressable key={pack.id} disabled={purchasing} style={[styles.packRow, purchasing && styles.disabledBtn]} onPress={() => handlePurchase(pack.id)}>
+            <Pressable key={pack.id} accessibilityRole="button" disabled={purchasing || storeLoading || !storeProducts[pack.id]} style={[styles.packRow, (purchasing || storeLoading || !storeProducts[pack.id]) && styles.disabledBtn]} onPress={() => handlePurchase(pack.id)}>
               <View style={styles.packLeft}>
                 <Ionicons name="diamond" size={20} color={Colors.premium} />
                 <Text style={styles.packGems}>{pack.gems} Gems</Text>
               </View>
               <View style={styles.packPriceBtn}>
-                <Text style={styles.packPrice}>{storeProducts[pack.id]?.displayPrice ?? pack.fallbackPrice}</Text>
+                <Text style={styles.packPrice}>{storeProducts[pack.id]?.displayPrice ?? (storeLoading ? 'Loading…' : 'Unavailable')}</Text>
               </View>
             </Pressable>
           ))}
@@ -295,8 +300,9 @@ const styles = StyleSheet.create({
   convertBtn: { backgroundColor: '#8B5CF6', borderRadius: 10, paddingHorizontal: 20, justifyContent: 'center' },
   convertBtnText: { color: Colors.white, fontSize: 14, fontWeight: '700' },
   convertPreview: { color: Colors.primary, fontSize: 13, marginTop: 8, textAlign: 'center' },
-  supporterMessage: { fontSize: 13, marginTop: 10, textAlign: 'center', fontWeight: '600' },
-  restoreText: { color: Colors.primary, fontSize: 13, fontWeight: '700', marginTop: 10, textAlign: 'center' },
+  supporterMessage: { color: Colors.textSecondary, fontSize: 13, marginTop: 10, textAlign: 'center', fontWeight: '600' },
+  restoreButton: { minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: Colors.cardBorder, borderRadius: 9 },
+  restoreText: { color: Colors.primary, fontSize: 13, fontWeight: '700', textAlign: 'center' },
   purchaseMessage: { color: Colors.textSecondary, fontSize: 13, marginTop: 10, textAlign: 'center' },
   claimDot: { position: 'absolute', top: 8, right: 8, width: 10, height: 10, borderRadius: 5, backgroundColor: Colors.negative },
 });
