@@ -17,7 +17,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { formatCurrency } from '../../src/utils/format';
 import {
   getLevelName, getBusinessType, getUpgrade, getEmployeeRole, getAutomationScore, getDemandLabel,
-  getAllMoraleActions, getMoraleActionPreview, getAllTraining, getAllProjects, computeMarketShare, meetsMinStaffing, MIN_EMPLOYEES_REQUIRED,
+  getAllMoraleActions, getMoraleActionPreview, DEPARTMENT_MORALE_ACTION_CAP, getAllTraining, getAllProjects, computeMarketShare, meetsMinStaffing, MIN_EMPLOYEES_REQUIRED,
   TIER_CONFIG, getProjectDifficulty, getProjectOdds,
   BUSINESS_LEVEL_REPUTATION_REQUIREMENTS, getAllBusinessLocationTemplates, getScaledLocationCosts, canStartBusinessExpansion,
   getBusinessHealthScore, BUSINESS_STRATEGIES, BUSINESS_DELEGATION_POLICIES,
@@ -25,6 +25,7 @@ import {
   BUSINESS_PROJECT_SLOT_2_GEM_COST, BUSINESS_UPGRADE_SLOT_2_GEM_COST,
   getBusinessProjectSlotLimit, getBusinessUpgradeSlotLimit,
 } from '../../src/engine/businessEngine';
+import type { MoraleActionTarget } from '../../src/engine/businessEngine';
 import { loadRewardedAd, showRewardedAd } from '../../src/services/adManager';
 import { shouldSimulateNativeFeatures } from '../../src/services/runtimeEnvironment';
 import { getEconomicCycleEffects, inflated } from '../../src/engine/economyEngine';
@@ -359,7 +360,7 @@ export default function BusinessDetailScreen() {
   };
   const [showTrainingModal, setShowTrainingModal] = useState<string | null>(null); // employeeId
   const [showMoraleDropdown, setShowMoraleDropdown] = useState(false);
-  const [moraleDepartment, setMoraleDepartment] = useState<CorporateDepartmentId | undefined>();
+  const [moraleDepartment, setMoraleDepartment] = useState<MoraleActionTarget | undefined>();
   const moraleOffset = useRef(0);
   const [showProjectsModal, setShowProjectsModal] = useState(false);
   const [slotAdLoading, setSlotAdLoading] = useState<'project' | 'upgrade' | null>(null);
@@ -771,7 +772,8 @@ export default function BusinessDetailScreen() {
   const eb = biz.lastExpenseBreakdown;
 
   const lowMoraleDepartment = (Object.keys(biz.corporateWorkforce?.departments ?? {}) as CorporateDepartmentId[])
-    .find(departmentId => (biz.corporateWorkforce?.departments[departmentId]?.morale ?? 92) < 50);
+    .filter(departmentId => (biz.corporateWorkforce?.departments[departmentId]?.morale ?? DEPARTMENT_MORALE_ACTION_CAP) < 50)
+    .sort((a, b) => (biz.corporateWorkforce?.departments[a]?.morale ?? 92) - (biz.corporateWorkforce?.departments[b]?.morale ?? 92))[0];
   const nextAction = (() => {
     if (pendingDecision) {
       return {
@@ -2049,8 +2051,8 @@ export default function BusinessDetailScreen() {
                           </Text>
                         </View>
                       </View>
-                      {biz.corporateWorkforce && department.morale < 92 && (
-                        <Pressable accessibilityRole="button" style={[styles.workforceRecommendedButton, { marginTop: 6, padding: 8, borderRadius: 7 }]}
+                      {biz.corporateWorkforce && department.morale < DEPARTMENT_MORALE_ACTION_CAP && (
+                        <Pressable accessibilityRole="button" style={[styles.workforceTargetButton, { marginTop: 6, padding: 8, borderRadius: 7, borderColor: `${Colors.info}55` }]}
                           onPress={() => {
                             setMoraleDepartment(departmentId);
                             requestAnimationFrame(() => detailScrollRef.current?.scrollTo({ y: Math.max(0, moraleOffset.current - 12), animated: true }));
@@ -2466,16 +2468,20 @@ export default function BusinessDetailScreen() {
         <View collapsable={false} onLayout={event => { moraleOffset.current = event.nativeEvent.layout.y; }} />
         <GameCard title="Team Morale Actions">
           <Text style={styles.sectionHint}>{biz.corporateWorkforce
-            ? 'Boost named employees and corporate departments together, or support one department. Department morale caps at 92.'
+            ? 'Choose the whole company, named employees, or a single department. Costs scale with participants; department morale caps at 92.'
             : 'Boost employee morale with team activities.'}</Text>
           {biz.corporateWorkforce && (
             <View style={styles.hrPolicyChips}>
-              <Pressable accessibilityRole="button" onPress={() => setMoraleDepartment(undefined)}
+              <Pressable accessibilityRole="button" accessibilityState={{ selected: !moraleDepartment }} onPress={() => setMoraleDepartment(undefined)}
                 style={[styles.hrPolicyChip, !moraleDepartment && styles.hrPolicyChipActive]}>
                 <Text style={styles.hrPolicyChipTitle}>Entire company</Text>
               </Pressable>
+              <Pressable accessibilityRole="button" accessibilityState={{ selected: moraleDepartment === 'named' }} onPress={() => setMoraleDepartment('named')}
+                style={[styles.hrPolicyChip, moraleDepartment === 'named' && styles.hrPolicyChipActive]}>
+                <Text style={styles.hrPolicyChipTitle}>Named employees</Text>
+              </Pressable>
               {(Object.keys(biz.corporateWorkforce.departments ?? {}) as CorporateDepartmentId[]).map(departmentId => (
-                <Pressable key={departmentId} accessibilityRole="button" onPress={() => setMoraleDepartment(departmentId)}
+                <Pressable key={departmentId} accessibilityRole="button" accessibilityState={{ selected: moraleDepartment === departmentId }} onPress={() => setMoraleDepartment(departmentId)}
                   style={[styles.hrPolicyChip, moraleDepartment === departmentId && styles.hrPolicyChipActive]}>
                   <Text style={styles.hrPolicyChipTitle}>{CORPORATE_DEPARTMENT_DEFINITIONS[departmentId].name}</Text>
                   <Text style={styles.hrPolicyChipMeta}>Morale {Math.floor(biz.corporateWorkforce!.departments[departmentId].morale)}</Text>
@@ -2484,27 +2490,31 @@ export default function BusinessDetailScreen() {
             </View>
           )}
           {allMoraleActions.map((ma: any) => {
-            const target = biz.corporateWorkforce ? moraleDepartment : undefined;
+            const target = biz.corporateWorkforce && (moraleDepartment === 'named' || (moraleDepartment && biz.corporateWorkforce.departments?.[moraleDepartment])) ? moraleDepartment : undefined;
             const preview = getMoraleActionPreview(biz, ma.id, target);
             if (!preview) return null;
-            const { cost, employeeGain, departmentGain, hasBenefit } = preview;
+            const { cost, employeeGain, departmentGain, hasBenefit, participants, departmentMoraleAfter } = preview;
+            const departmentLabel = target && target !== 'named' ? CORPORATE_DEPARTMENT_DEFINITIONS[target].name : 'Departments';
+            const exactDepartment = target && target !== 'named' ? departmentMoraleAfter[0] : undefined;
             const affordable = (biz.balance ?? 0) >= cost;
             const effects = [
               employeeGain > 0 ? `Named employees up to +${Number(employeeGain.toFixed(1))} morale` : '',
-              departmentGain > 0 ? `${target ? CORPORATE_DEPARTMENT_DEFINITIONS[target].name : 'Departments'} up to +${Number(departmentGain.toFixed(1))} morale` : '',
+              departmentGain > 0 ? (exactDepartment
+                ? `${departmentLabel} ${Number(exactDepartment.before.toFixed(1))} → ${Number(exactDepartment.after.toFixed(1))} morale`
+                : `${departmentLabel} up to +${Number(departmentGain.toFixed(1))} morale`) : '',
             ].filter(Boolean).join(' • ');
             return (
               <Pressable
                 key={ma.id}
                 style={[styles.actionRow, (!hasBenefit || !affordable) && styles.disabledAction]}
-                onPress={() => confirmAction('Team Activity', `Spend ${formatCurrency(cost)} from company cash on "${ma.name}"? ${effects}.`, () => applyMoraleActionToBusiness(biz.id, ma.id, target))}
+                onPress={() => confirmAction('Team Activity', `Spend ${formatCurrency(cost)} from company cash on "${ma.name}" for ${participants} participant${participants === 1 ? '' : 's'}? ${effects}.`, () => applyMoraleActionToBusiness(biz.id, ma.id, target))}
                 disabled={!hasBenefit || !affordable}
                 accessibilityRole="button"
               >
                 <View style={{ flex: 1 }}>
                   <Text style={styles.actionName}>{ma.name}</Text>
                   <Text style={styles.actionDesc}>{hasBenefit ? effects : 'No morale improvement available'}</Text>
-                  {hasBenefit && !affordable && <Text style={styles.actionDesc}>Insufficient company cash</Text>}
+                  {hasBenefit && <Text style={styles.actionDesc}>{participants} participant{participants === 1 ? '' : 's'}{!affordable ? ' • Insufficient company cash' : ''}</Text>}
                 </View>
                 <Text style={styles.actionCost}>{hasBenefit ? formatCurrency(cost) : '—'}</Text>
               </Pressable>
