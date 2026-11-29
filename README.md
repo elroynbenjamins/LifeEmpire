@@ -49,7 +49,7 @@ app/                 Expo Router screens and layouts
 src/components/      Shared UI and global modals
 src/data/            JSON game content and balancing values
 src/engine/          Mostly pure simulation and calculation functions
-src/services/        Advertising configuration and platform adapters
+src/services/        Purchase handling and platform adapters
 src/store/           Zustand state, commands, migrations, and autosave
 src/theme/           Shared colors
 src/types/           Domain and persisted-state types
@@ -64,7 +64,7 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for state flow, save compatibility, and
 2. Add migration tests before changing persisted `GameState` fields.
 3. Gradually divide `gameStore.ts` into domain-oriented Zustand slices.
 4. Break `businessEngine.ts` into smaller calculation and event modules without changing outcomes.
-5. Test native advertising and persistence behavior on real Android/iOS builds.
+5. Test purchases and persistence behavior on real Android/iOS builds.
 
 ## Data changes
 
@@ -73,8 +73,9 @@ Most content and balancing live in `src/data/*.json`. IDs are persisted in save 
 
 Create these one-time products in Google Play Console before testing purchases:
 
-- `remove_ads` — non-consumable, base price €2.99
 - `gems_100`, `gems_250`, `gems_500` — consumable
+
+The former permanent supporter purchase remains restorable for existing owners and is not sold to new players.
 
 The retired `gems_1000` and `gems_2500` products are no longer shown or fetched by current builds. Legacy purchase callbacks for those IDs are still fulfilled so an already-started transaction is not lost.
 

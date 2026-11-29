@@ -4,16 +4,11 @@
 
 - [x] App name is Life Empire.
 - [x] Android package is `com.elroybenjamins.lifeempire`.
-- [x] Production AdMob app and placement IDs are configured.
-- [x] Consent gathering and an in-game advertising privacy-options button are implemented.
 - [x] Google Play Billing product IDs are implemented.
 - [x] Privacy policy identifies Snelroy, Elroy N Benjamins, and the privacy contact.
-- [x] Add the AdMob seller record to /app-ads.txt and /public/app-ads.txt.
-- [ ] Deploy a developer website that serves /app-ads.txt at its hostname root, add that website to the Google Play store-listing contact details, and verify it in AdMob.
 - [x] Support email set to `Developerelroy@gmail.com` in the policy and app.
 - [x] Verify the public privacy policy at https://elroynbenjamins.github.io/life-empire/privacy/ without signing in, and add that URL in Play Console.
-- [ ] Create and activate Play products: `remove_ads`, `gems_100`, `gems_250`, `gems_500`, `gems_1000`, and `gems_2500`.
-- [ ] Set `remove_ads` to €2.99 or the desired regional base price; Google Play supplies localized prices.
+- [ ] Create and activate Play products: `gems_100`, `gems_250`, and `gems_500`.
 - [ ] Complete App access, Ads, Content rating, Target audience, Data safety, and Financial features declarations.
 - [x] Upload a 1024 × 500 feature graphic and at least two phone screenshots.
 

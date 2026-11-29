@@ -3,9 +3,7 @@
 ## Before uploading
 
 - Confirm the permanent Android package name in `app.json` before creating the Play Console app.
-- Replace the AdMob test app and ad-unit IDs with production IDs.
-- Create and activate the consumable products `gems_100`, `gems_250`, `gems_500`, `gems_1000`, and `gems_2500`.
-- Create `remove_ads` as a non-consumable product with a €2.99 base price.
+- Create and activate the consumable products `gems_100`, `gems_250`, and `gems_500`.
 - Host `PRIVACY_POLICY.md` at a public URL and enter it in Play Console.
 - Complete Data safety, Ads, Content rating, Target audience, App access, and store-listing sections.
 - Run `yarn validate` and `yarn doctor`.
@@ -33,8 +31,8 @@ Each tester should try several of these areas:
 - Start a business, inject cash, hire three employees, and run several weeks.
 - Test business loans, upgrades, training, morale events, and valuation changes.
 - Buy housing and vehicles and verify recurring expenses.
-- Test rewarded ads, the scheduled interstitial, gem purchases, and Remove Ads restoration.
+- Test gem purchases, legacy benefit restoration, and currency-funded boosts.
 - Close the app during normal play, reopen it, and verify the current save.
-- Try airplane mode and temporarily unavailable ads/store connections.
+- Try airplane mode and temporarily unavailable store connections.
 
 Report the device model, Android version, save slot, in-game year/week, expected result, actual result, and reproduction steps with every issue.

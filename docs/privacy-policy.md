@@ -1,12 +1,12 @@
 # Privacy Policy for Life Empire
 
-Effective date: 23 August 2026
+Effective date: 29 November 2026
 
 Life Empire is a fictional life, investing, real-estate, and business simulation game published by **Snelroy**, operated by **Elroy N Benjamins** ("we", "us", or "our"). This Privacy Policy explains what information is handled when you use Life Empire and how you can contact us about privacy.
 
 ## Scope
 
-This policy applies to the Life Empire Android application, including its advertising, in-app purchasing, local save, and external-link features. Life Empire does not require an account and we do not operate a server that receives or stores your game saves.
+This policy applies to the Life Empire Android application, including its in-app purchasing, local save, and external-link features. Life Empire does not require an account and we do not operate a server that receives or stores your game saves.
 
 ## Information stored locally
 
@@ -14,35 +14,14 @@ Life Empire stores the following information locally on your device so the game 
 
 - Save games, player-entered display name, progression, statistics, and settings;
 - Achievements, Prestige progress, and virtual currency balances;
-- Advertising-removal status, daily reward and rewarded-ad usage information;
-- Product and transaction identifiers needed to deliver purchases, restore permanent entitlements, and prevent duplicate fulfillment; and
-- Advertising consent status made available by Google's consent tools.
+- Legacy supporter entitlements and daily reward information;
+- Product and transaction identifiers needed to deliver purchases, restore permanent entitlements, and prevent duplicate fulfillment.
 
 This locally stored information is not sent to a Snelroy or Life Empire server. You can delete individual save slots from the game. You can remove all locally stored information by clearing the app's storage in Android settings or uninstalling the app.
 
-## Advertising and consent
-
-Life Empire uses **Google AdMob** to provide optional rewarded advertisements and occasional interstitial advertisements. Depending on your region, consent choices, device settings, and Google's configuration, Google and its advertising partners may access or process:
-
-- Device and advertising identifiers;
-- IP address and approximate location derived from the IP address;
-- Advertising interactions, impressions, and engagement data;
-- Device, app, performance, crash, and diagnostic information; and
-- Consent choices used to determine whether ads may be requested or personalized.
-
-This information may be used to provide, secure, limit, personalize where permitted, and measure advertising. Where required, Life Empire displays Google's consent form before requesting advertisements. You can review or change available choices from **Support > Advertising Privacy > Privacy and cookie settings**.
-
-Purchasing **Remove Ads** disables rewarded and interstitial advertisements in Life Empire. Google may retain information already processed under its own retention policies.
-
-For more information about Google's data practices and controls, see:
-
-- Google Privacy Policy: https://policies.google.com/privacy
-- How Google uses information from sites or apps that use its services: https://policies.google.com/technologies/partner-sites
-- Google advertising controls: https://myadcenter.google.com/
-
 ## In-app purchases
 
-Life Empire uses **Google Play Billing** for optional gem packs and permanent ad removal. Google processes the purchase and payment information required to complete the transaction. Life Empire and Snelroy do not receive or store your complete payment-card number, bank-account details, or Google account password.
+Life Empire uses **Google Play Billing** for optional gem packs. Google processes the purchase and payment information required to complete the transaction. Life Empire and Snelroy do not receive or store your complete payment-card number, bank-account details, or Google account password.
 
 The game may receive and store a product identifier, purchase status, and purchase or transaction identifier. These are used only to deliver the purchased content, restore permanent entitlements where supported, and prevent the same transaction from being granted more than once.
 
@@ -60,11 +39,11 @@ Life Empire does not require a user account and does not intentionally collect o
 
 ## Legal basis and choices
 
-Where applicable law requires a legal basis, local processing is necessary to provide the game features you request. Advertising data is processed by Google according to the consent choices and other legal bases presented through Google's consent system. You may decline optional advertising consent where that choice is offered, change available advertising privacy choices in the Support screen, purchase Remove Ads, or stop using and uninstall the game.
+Where applicable law requires a legal basis, local processing is necessary to provide the game features you request. Purchase processing is necessary to fulfill optional purchases.
 
 ## Data sharing
 
-We do not sell your personal information. Information may be processed by Google for advertising, consent management, Play distribution, purchases, security, and diagnostics as described above. Information is also shared when you deliberately open or communicate through an external service. We may disclose information if required by law, but because we do not operate an account or gameplay-data server, the information directly available to us is limited.
+We do not sell your personal information. Information may be processed by Google for Play distribution, purchases, security, and diagnostics as described above. Information is also shared when you deliberately open or communicate through an external service. We may disclose information if required by law, but because we do not operate an account or gameplay-data server, the information directly available to us is limited.
 
 ## Security
 

@@ -67,7 +67,7 @@ Global save-slot, name-entry, weekly-summary, negative-cash, event, and period-r
 - `businessEngine.ts` contains a large share of the simulation complexity.
 - Save migrations are inline and not versioned.
 - The repository previously lacked automated validation scripts and engine tests.
-- Native advertising and AsyncStorage behavior require device-level verification.
+- Native purchasing and AsyncStorage behavior require device-level verification.
 
 Refactoring should be incremental and behavior-preserving: first protect calculations and migrations with tests, then extract store slices and engine modules.
 
