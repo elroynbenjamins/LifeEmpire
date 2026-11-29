@@ -9,7 +9,6 @@ import GameCard from '../../src/components/GameCard';
 import ScreenHeader from '../../src/components/ScreenHeader';
 import ProgressBar from '../../src/components/ProgressBar';
 import GameButton from '../../src/components/GameButton';
-import { INSTANT_EDUCATION_GEM_COST } from '../../src/constants/rewards';
 import { showGameDialog } from '../../src/components/GameDialog';
 import StatusPill from '../../src/components/StatusPill';
 import useGameStore from '../../src/store/gameStore';
@@ -18,6 +17,7 @@ import { inflated } from '../../src/engine/economyEngine';
 import { getTotalWeeklyExpenses, getWeeklyCourseCost } from '../../src/engine/financeEngine';
 import { calculatePartnerContribution } from '../../src/engine/relationshipEngine';
 import { meetsExperienceRequirement } from '../../src/engine/educationEngine';
+import { getEducationCompletionQuote } from '../../src/services/educationCompletionQuote';
 import coursesData from '../../src/data/courses.json';
 import { disciplineImages } from '../../src/assets/progressionImages';
 import { getEducationAvailabilityNotice } from '../../src/engine/playerNotificationEngine';
@@ -95,17 +95,20 @@ export default function EducationScreen() {
     : null;
 
   const handleEnroll = (courseId: string) => {
+    setBoostMessage('');
     enrollCourse?.(courseId);
   };
 
+  const completionQuote = currentCourse ? getEducationCompletionQuote(currentCourse.id, currentCourse.duration ?? 1, courseWeeksCompleted, studentWork?.id ?? null, adFreeEducationReward.available) : null;
+
   const speedUp = () => {
-    const cost = adFreeEducationReward.available ? 0 : INSTANT_EDUCATION_GEM_COST;
-    if (!currentCourseId) return;
+    if (!completionQuote) return;
+    const { cost } = completionQuote;
     showGameDialog({
       title: 'Finish education now?',
-      message: cost ? `Spend ${INSTANT_EDUCATION_GEM_COST} Gems to instantly complete this education?` : 'Use your daily instant completion benefit?',
+      message: cost ? `Spend ${cost} ${cost === 1 ? 'Gem' : 'Gems'} to instantly complete this education?` : 'Use your daily supporter completion benefit?',
       confirmText: 'Complete',
-      onConfirm: () => setBoostMessage(speedUpEducationWithAd?.(currentCourseId, cost) ? 'Education completed!' : 'Completion is unavailable. Check your Gems balance.'),
+      onConfirm: () => setBoostMessage(speedUpEducationWithAd?.(completionQuote.courseId, completionQuote.cost) ? 'Education completed!' : 'The course, price or available benefit changed. Review the current offer.'),
     });
   };
 
@@ -133,6 +136,7 @@ export default function EducationScreen() {
       />
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+        {!!boostMessage && <GameCard variant="subtle"><Text accessibilityLiveRegion="polite" style={styles.boostMessage}>{boostMessage}</Text></GameCard>}
         {educationNotice.available && (
           <GameCard
             variant="attention"
@@ -158,8 +162,8 @@ export default function EducationScreen() {
           const adjDur = getStudentStudyDuration((currentCourse.duration ?? 1), studentWork?.id ?? null);
           const remaining = Math.max(0, adjDur - courseWeeksCompleted);
           const accent = levelAccent(currentCourse.level ?? 1);
-          const rewardDisabled = !adFreeEducationReward.available && gems < INSTANT_EDUCATION_GEM_COST;
-          const rewardLabel = adFreeEducationReward.available ? 'Claim Daily Instant Completion' : `Finish Education · ${INSTANT_EDUCATION_GEM_COST} Gems`;
+          const rewardDisabled = !completionQuote || gems < completionQuote.cost;
+          const rewardLabel = !completionQuote ? 'Completes next update' : completionQuote.supporter ? 'Use daily completion' : `Finish now · ${completionQuote.cost} ${completionQuote.cost === 1 ? 'Gem' : 'Gems'}`;
 
           return (
             <GameCard
@@ -216,7 +220,7 @@ export default function EducationScreen() {
                   <View style={styles.boostCopy}>
                     <Text style={styles.boostTitle}>Instant Education</Text>
                     <Text style={styles.boostText}>
-                      {adFreeEducationReward.available ? 'Your daily supporter benefit is available across all saves.' : `Optional: spend ${INSTANT_EDUCATION_GEM_COST} Gems to instantly complete the current education.`}
+                      {!completionQuote ? 'No boost needed. Your education is nearly complete.' : completionQuote.supporter ? 'Your daily supporter benefit is available across all saves.' : `Optional. Price is based on the weeks remaining.${rewardDisabled ? ' Not enough Gems.' : ''}`}
                     </Text>
                   </View>
                 </View>
@@ -228,7 +232,6 @@ export default function EducationScreen() {
                   disabled={rewardDisabled}
                   style={styles.boostAction}
                 />
-                {!!boostMessage && <Text style={styles.boostMessage}>{boostMessage}</Text>}
               </View>
             </GameCard>
           );
