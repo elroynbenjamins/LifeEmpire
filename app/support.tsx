@@ -51,8 +51,10 @@ export default function SupportScreen() {
           if (!result.recognized) throw new Error(`Unknown store product: ${productId}`);
           if (!result.duplicate) {
             useGameStore.setState({ profile: result.profile });
-            await saveProfile(result.profile);
           }
+          // Retry persistence even when a previous callback already granted the reward in memory.
+          // An unsuccessful write must leave the store transaction unfinished for recovery.
+          await saveProfile(useGameStore.getState().profile, true);
           await finish(result.isConsumable);
           if (mounted) setPurchaseMessage(result.duplicate
             ? 'This purchase was already applied.'
