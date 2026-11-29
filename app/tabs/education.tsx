@@ -95,6 +95,7 @@ export default function EducationScreen() {
     : null;
 
   const handleEnroll = (courseId: string) => {
+    setBoostMessage('');
     enrollCourse?.(courseId);
   };
 
@@ -135,6 +136,7 @@ export default function EducationScreen() {
       />
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+        {!!boostMessage && <GameCard variant="subtle"><Text accessibilityLiveRegion="polite" style={styles.boostMessage}>{boostMessage}</Text></GameCard>}
         {educationNotice.available && (
           <GameCard
             variant="attention"
@@ -230,7 +232,6 @@ export default function EducationScreen() {
                   disabled={rewardDisabled}
                   style={styles.boostAction}
                 />
-                {!!boostMessage && <Text style={styles.boostMessage}>{boostMessage}</Text>}
               </View>
             </GameCard>
           );
