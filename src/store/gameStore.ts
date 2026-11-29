@@ -178,7 +178,7 @@ interface GameStore extends GameState {
   selectNewGameSlot: (slot: number) => Promise<void>;
 
   enrollCourse: (courseId: string) => void;
-  speedUpEducationWithAd: (expectedCourseId?: string, expectedCost?: number) => boolean;
+  speedUpEducationWithAd: (expectedCourseId?: string, expectedCost?: number, expectedSaveSlot?: number) => boolean;
   applyForJob: (jobId: string) => void;
   quitJob: () => void;
 
@@ -1319,8 +1319,9 @@ const useGameStore = create<GameStore>((set, get) => ({
     saveGame(extractGameState({ ...state, ...updates }), state.activeSlot);
   },
 
-  speedUpEducationWithAd: (expectedCourseId, expectedCost) => {
+  speedUpEducationWithAd: (expectedCourseId, expectedCost, expectedSaveSlot) => {
     const state = get();
+    if (expectedSaveSlot !== undefined && state.activeSlot !== expectedSaveSlot) return false;
     if (!state.currentCourseId || (expectedCourseId && state.currentCourseId !== expectedCourseId)) return false;
     const course = (coursesData as any[]).find((item) => item.id === state.currentCourseId);
     if (!course) return false;
@@ -1328,7 +1329,8 @@ const useGameStore = create<GameStore>((set, get) => ({
     const quote = getEducationCompletionQuote(course.id, course.duration ?? 1, state.courseWeeksCompleted ?? 0, getStudentWorkTier(state), benefit);
     if (!quote || (expectedCost !== undefined && expectedCost !== quote.cost)) return false;
     const cost = quote.cost;
-    if ((state.profile.gems ?? 0) < cost) return false;
+    const gemBalance = state.profile.gems ?? 0;
+    if (!Number.isFinite(gemBalance) || gemBalance < cost) return false;
     const rewards = applyEducationRewards(state.skills ?? {}, state.knowledge ?? {}, course);
     const statistics = { ...(state.statistics ?? INITIAL_STATISTICS), coursesCompleted: (state.statistics?.coursesCompleted ?? 0) + 1 };
     const profile = { ...state.profile, gems: (state.profile.gems ?? 0) - cost,
