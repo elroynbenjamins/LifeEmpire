@@ -19,6 +19,8 @@ import { calculateChildInheritanceTax, getSuccessionPreview } from '../engine/li
 import { createInitialFamilyTree, syncFamilyTree, transitionFamilyTreeToChild } from '../engine/familyTreeEngine';
 import { getCareerSalary, recordCareerLevel } from '../engine/careerEngine';
 import { applyEducationRewards } from '../engine/skillEngine';
+import { getStudentWorkTier } from '../engine/studentWork';
+import { getEducationCompletionQuote, matchesEducationCompletionQuote, type EducationCompletionQuote } from '../services/educationCompletionQuote';
 import { createInitialCompetitors, migrateBusinessCompetitors } from '../engine/competitorEngine';
 import {
   ACQUISITION_MARKET_REFRESH_WEEKS,
@@ -174,7 +176,7 @@ interface GameStore extends GameState {
   selectNewGameSlot: (slot: number) => Promise<void>;
 
   enrollCourse: (courseId: string) => void;
-  speedUpEducationWithAd: () => boolean;
+  speedUpEducationWithAd: (expected?: EducationCompletionQuote) => boolean;
   applyForJob: (jobId: string) => void;
   quitJob: () => void;
 
@@ -1315,13 +1317,15 @@ const useGameStore = create<GameStore>((set, get) => ({
     saveGame(extractGameState({ ...state, ...updates }), state.activeSlot);
   },
 
-  speedUpEducationWithAd: () => {
+  speedUpEducationWithAd: (expected) => {
     const state = get();
     if (!state.currentCourseId) return false;
     const course = (coursesData as any[]).find((item) => item.id === state.currentCourseId);
     if (!course) return false;
     const benefit = getProfileAdFreeEducationRewardUsage(state.profile).available;
-    const cost = benefit ? 0 : 10;
+    const quote = getEducationCompletionQuote(course.id, course.duration ?? 1, state.courseWeeksCompleted ?? 0, getStudentWorkTier(state), benefit);
+    if (!quote || (expected && !matchesEducationCompletionQuote(expected, quote))) return false;
+    const cost = quote.cost;
     if ((state.profile.gems ?? 0) < cost) return false;
     const rewards = applyEducationRewards(state.skills ?? {}, state.knowledge ?? {}, course);
     const statistics = { ...(state.statistics ?? INITIAL_STATISTICS), coursesCompleted: (state.statistics?.coursesCompleted ?? 0) + 1 };
