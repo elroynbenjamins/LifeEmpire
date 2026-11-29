@@ -185,7 +185,7 @@ export default function SupportScreen() {
         </GameCard>
 
         {adsRemoved && <GameCard title="Daily Supporter Reward">
-          <Text style={styles.desc}>Your previous purchase remains recognized. Claim 20 extra Gems each day, plus one daily education completion and one temporary project or upgrade slot benefit across all saves.</Text>
+          <Text style={styles.desc}>Your previous purchase remains recognized. Claim 20 extra Gems, one education completion and one temporary project or upgrade slot each day across all saves. You can also claim one permanent company slot per day until the 10-company limit.</Text>
           <Pressable style={[styles.rewardBtn, supporterUsage.limitReached && styles.disabledBtn]} disabled={supporterUsage.limitReached} onPress={handleSupporterReward}>
             <Ionicons name="gift" size={22} color={Colors.white} />
             <Text style={styles.rewardBtnText}>{supporterUsage.limitReached ? 'Claimed today' : 'Claim 20 Gems'}</Text>
