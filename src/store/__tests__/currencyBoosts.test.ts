@@ -110,3 +110,19 @@ test('stale company capacity confirmation cannot purchase a second slot', () => 
   expect(store.purchaseBusinessCapacitySlot(2)).toBe(false);
   expect(useGameStore.getState().profile).toMatchObject({ gems: 90, prestigePoints: 90, businessCapacity: 3 });
 });
+
+
+test('education confirmations from another save cannot spend Gems', () => {
+  useGameStore.setState({ activeSlot: 1 });
+  const store = useGameStore.getState();
+  expect(store.speedUpEducationWithAd('retail_basics', retailCost, 0)).toBe(false);
+  expect(useGameStore.getState().profile.gems).toBe(20);
+  expect(useGameStore.getState().currentCourseId).toBe('retail_basics');
+  expect(store.speedUpEducationWithAd('retail_basics', retailCost, 1)).toBe(true);
+});
+
+test('invalid Gem balance does not authorize education purchases', () => {
+  useGameStore.setState({ profile: { ...INITIAL_PROFILE, gems: NaN } });
+  expect(useGameStore.getState().speedUpEducationWithAd('retail_basics', retailCost)).toBe(false);
+  expect(useGameStore.getState().currentCourseId).toBe('retail_basics');
+});
