@@ -17,7 +17,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { formatCurrency } from '../../src/utils/format';
 import {
   getLevelName, getBusinessType, getUpgrade, getEmployeeRole, getAutomationScore, getDemandLabel,
-  getAllMoraleActions, getAllTraining, getAllProjects, computeMarketShare, meetsMinStaffing, MIN_EMPLOYEES_REQUIRED,
+  getAllMoraleActions, getMoraleActionPreview, getAllTraining, getAllProjects, computeMarketShare, meetsMinStaffing, MIN_EMPLOYEES_REQUIRED,
   TIER_CONFIG, getProjectDifficulty, getProjectOdds,
   BUSINESS_LEVEL_REPUTATION_REQUIREMENTS, getAllBusinessLocationTemplates, getScaledLocationCosts, canStartBusinessExpansion,
   getBusinessHealthScore, BUSINESS_STRATEGIES, BUSINESS_DELEGATION_POLICIES,
@@ -359,6 +359,8 @@ export default function BusinessDetailScreen() {
   };
   const [showTrainingModal, setShowTrainingModal] = useState<string | null>(null); // employeeId
   const [showMoraleDropdown, setShowMoraleDropdown] = useState(false);
+  const [moraleDepartment, setMoraleDepartment] = useState<CorporateDepartmentId | undefined>();
+  const moraleOffset = useRef(0);
   const [showProjectsModal, setShowProjectsModal] = useState(false);
   const [slotAdLoading, setSlotAdLoading] = useState<'project' | 'upgrade' | null>(null);
   const [slotAdMessage, setSlotAdMessage] = useState<{ kind: 'project' | 'upgrade'; text: string } | null>(null);
@@ -768,6 +770,8 @@ export default function BusinessDetailScreen() {
   // Expense breakdown
   const eb = biz.lastExpenseBreakdown;
 
+  const lowMoraleDepartment = (Object.keys(biz.corporateWorkforce?.departments ?? {}) as CorporateDepartmentId[])
+    .find(departmentId => (biz.corporateWorkforce?.departments[departmentId]?.morale ?? 92) < 50);
   const nextAction = (() => {
     if (pendingDecision) {
       return {
@@ -803,6 +807,15 @@ export default function BusinessDetailScreen() {
         title: 'Choose an acquisition strategy',
         detail: 'Set whether the company stays independent, integrates, or goes through turnaround.',
         target: 'overview' as BusinessDetailSection,
+      };
+    }
+    if (lowMoraleDepartment) {
+      return {
+        tone: Colors.warning,
+        icon: 'people-outline',
+        title: `${CORPORATE_DEPARTMENT_DEFINITIONS[lowMoraleDepartment].name} department morale is low`,
+        detail: 'Open Team to review department morale, staffing and morale activities.',
+        target: 'people' as BusinessDetailSection,
       };
     }
     if (budgetReviewDue) {
@@ -910,7 +923,12 @@ export default function BusinessDetailScreen() {
 
         <Pressable
           style={[styles.nextActionCard, { borderColor: `${nextAction.tone}55`, backgroundColor: `${nextAction.tone}12` }]}
-          onPress={() => activateSection(nextAction.target)}
+          onPress={() => {
+            if (nextAction.target === 'people' && lowMoraleDepartment && !isUnderStaffed) {
+              setMoraleDepartment(lowMoraleDepartment);
+              scrollToManagementSection('workforce');
+            } else activateSection(nextAction.target);
+          }}
         >
           <View style={[styles.nextActionIcon, { backgroundColor: `${nextAction.tone}22` }]}>
             <Ionicons name={nextAction.icon as any} size={20} color={nextAction.tone} />
@@ -2020,7 +2038,7 @@ export default function BusinessDetailScreen() {
                             {department.headcount} current • {department.targetHeadcount} target • {recommended} recommended
                           </Text>
                           <Text style={styles.workforceDepartmentMeta}>
-                            Skill {Math.round(department.averageSkill)} • Morale {Math.round(department.morale)} • {formatCurrency(department.weeklyWage)}/employee/wk
+                            Skill {Math.round(department.averageSkill)} • <Text style={{ color: department.morale < 50 ? Colors.warning : Colors.textSecondary, fontWeight: '700' }}>Morale {Math.floor(department.morale)}{department.morale < 50 ? ' (Low)' : ''}</Text> • {formatCurrency(department.weeklyWage)}/employee/wk
                           </Text>
                           <Text style={styles.workforceLeader}>
                             {executive
@@ -2031,6 +2049,15 @@ export default function BusinessDetailScreen() {
                           </Text>
                         </View>
                       </View>
+                      {biz.corporateWorkforce && department.morale < 92 && (
+                        <Pressable accessibilityRole="button" style={[styles.workforceRecommendedButton, { marginTop: 6, padding: 8, borderRadius: 7 }]}
+                          onPress={() => {
+                            setMoraleDepartment(departmentId);
+                            requestAnimationFrame(() => detailScrollRef.current?.scrollTo({ y: Math.max(0, moraleOffset.current - 12), animated: true }));
+                          }}>
+                          <Text style={[styles.workforceTargetButtonText, { color: Colors.info }]}>Improve {definition.name} morale</Text>
+                        </Pressable>
+                      )}
                       <View style={styles.workforceTargetControls}>
                         <Pressable
                           style={styles.workforceTargetButton}
@@ -2436,22 +2463,50 @@ export default function BusinessDetailScreen() {
         </GameCard>
 
         {/* Morale Actions */}
+        <View collapsable={false} onLayout={event => { moraleOffset.current = event.nativeEvent.layout.y; }} />
         <GameCard title="Team Morale Actions">
-          <Text style={styles.sectionHint}>Boost employee morale with team activities</Text>
+          <Text style={styles.sectionHint}>{biz.corporateWorkforce
+            ? 'Boost named employees and corporate departments together, or support one department. Department morale caps at 92.'
+            : 'Boost employee morale with team activities.'}</Text>
+          {biz.corporateWorkforce && (
+            <View style={styles.hrPolicyChips}>
+              <Pressable accessibilityRole="button" onPress={() => setMoraleDepartment(undefined)}
+                style={[styles.hrPolicyChip, !moraleDepartment && styles.hrPolicyChipActive]}>
+                <Text style={styles.hrPolicyChipTitle}>Entire company</Text>
+              </Pressable>
+              {(Object.keys(biz.corporateWorkforce.departments ?? {}) as CorporateDepartmentId[]).map(departmentId => (
+                <Pressable key={departmentId} accessibilityRole="button" onPress={() => setMoraleDepartment(departmentId)}
+                  style={[styles.hrPolicyChip, moraleDepartment === departmentId && styles.hrPolicyChipActive]}>
+                  <Text style={styles.hrPolicyChipTitle}>{CORPORATE_DEPARTMENT_DEFINITIONS[departmentId].name}</Text>
+                  <Text style={styles.hrPolicyChipMeta}>Morale {Math.floor(biz.corporateWorkforce!.departments[departmentId].morale)}</Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
           {allMoraleActions.map((ma: any) => {
-            const cost = Math.round((ma.costPerEmployee ?? 0) * (biz.employees?.length ?? 0));
+            const target = biz.corporateWorkforce ? moraleDepartment : undefined;
+            const preview = getMoraleActionPreview(biz, ma.id, target);
+            if (!preview) return null;
+            const { cost, employeeGain, departmentGain, hasBenefit } = preview;
+            const affordable = (biz.balance ?? 0) >= cost;
+            const effects = [
+              employeeGain > 0 ? `Named employees up to +${Number(employeeGain.toFixed(1))} morale` : '',
+              departmentGain > 0 ? `${target ? CORPORATE_DEPARTMENT_DEFINITIONS[target].name : 'Departments'} up to +${Number(departmentGain.toFixed(1))} morale` : '',
+            ].filter(Boolean).join(' • ');
             return (
               <Pressable
                 key={ma.id}
-                style={styles.actionRow}
-                onPress={() => confirmAction('Team Activity', `Spend ${formatCurrency(cost)} on "${ma.name}" for +${ma.moraleBoost} morale?`, () => applyMoraleActionToBusiness(biz.id, ma.id))}
-                disabled={(biz.employees?.length ?? 0) === 0}
+                style={[styles.actionRow, (!hasBenefit || !affordable) && styles.disabledAction]}
+                onPress={() => confirmAction('Team Activity', `Spend ${formatCurrency(cost)} from company cash on "${ma.name}"? ${effects}.`, () => applyMoraleActionToBusiness(biz.id, ma.id, target))}
+                disabled={!hasBenefit || !affordable}
+                accessibilityRole="button"
               >
                 <View style={{ flex: 1 }}>
                   <Text style={styles.actionName}>{ma.name}</Text>
-                  <Text style={styles.actionDesc}>+{ma.moraleBoost} morale</Text>
+                  <Text style={styles.actionDesc}>{hasBenefit ? effects : 'No morale improvement available'}</Text>
+                  {hasBenefit && !affordable && <Text style={styles.actionDesc}>Insufficient company cash</Text>}
                 </View>
-                <Text style={styles.actionCost}>{formatCurrency(cost)}</Text>
+                <Text style={styles.actionCost}>{hasBenefit ? formatCurrency(cost) : '—'}</Text>
               </Pressable>
             );
           })}
