@@ -1,7 +1,13 @@
 import useGameStore from '../gameStore';
 import { createBusiness } from '../../engine/businessEngine';
 import { INITIAL_GAME_STATE, INITIAL_PROFILE } from '../../types/game';
-import { INSTANT_EDUCATION_GEM_COST, TEMPORARY_BUSINESS_SLOT_GEM_COST } from '../../constants/rewards';
+import { TEMPORARY_BUSINESS_SLOT_GEM_COST } from '../../constants/rewards';
+import { getEducationCompletionQuote } from '../../services/educationCompletionQuote';
+import { BUSINESS_PROJECT_SLOT_2_PP_COST, BUSINESS_UPGRADE_SLOT_2_PP_COST } from '../../services/businessSlotPurchases';
+import courses from '../../data/courses.json';
+
+const retailCourse = courses.find(course => course.id === 'retail_basics')!;
+const retailCost = getEducationCompletionQuote(retailCourse.id, retailCourse.duration, 0, null, false)!.cost;
 
 jest.mock('../../utils/storage', () => ({ saveGame: jest.fn(), saveProfile: jest.fn() }));
 
@@ -11,19 +17,19 @@ beforeEach(() => {
 
 test('education charges the displayed price and cannot be claimed twice', () => {
   const store = useGameStore.getState();
-  expect(store.speedUpEducationWithAd('retail_basics', INSTANT_EDUCATION_GEM_COST)).toBe(true);
-  expect(useGameStore.getState().profile.gems).toBe(10);
+  expect(store.speedUpEducationWithAd('retail_basics', retailCost)).toBe(true);
+  expect(useGameStore.getState().profile.gems).toBe(20 - retailCost);
   expect(useGameStore.getState().completedCourses.some(course => course.courseId === 'retail_basics')).toBe(true);
   expect(store.speedUpEducationWithAd()).toBe(false);
-  expect(useGameStore.getState().profile.gems).toBe(10);
+  expect(useGameStore.getState().profile.gems).toBe(20 - retailCost);
 });
 
 test('insufficient funds or stale confirmation cannot complete education', () => {
-  useGameStore.setState({ profile: { ...INITIAL_PROFILE, gems: 9 } });
+  useGameStore.setState({ profile: { ...INITIAL_PROFILE, gems: retailCost - 1 } });
   expect(useGameStore.getState().speedUpEducationWithAd()).toBe(false);
   expect(useGameStore.getState().currentCourseId).toBe('retail_basics');
   useGameStore.setState({ profile: { ...INITIAL_PROFILE, gems: 20 } });
-  expect(useGameStore.getState().speedUpEducationWithAd('other_course', 10)).toBe(false);
+  expect(useGameStore.getState().speedUpEducationWithAd('other_course', retailCost)).toBe(false);
   expect(useGameStore.getState().speedUpEducationWithAd('retail_basics', 0)).toBe(false);
   expect(useGameStore.getState().profile.gems).toBe(20);
 });
@@ -72,4 +78,35 @@ test('legacy supporter claims still work without duplication', () => {
   expect(store.grantBusinessCapacityAdUnlock()).toBe(true);
   expect(store.grantBusinessCapacityAdUnlock()).toBe(false);
   expect(useGameStore.getState().profile).toMatchObject({ gems: 40, businessCapacity: 3 });
+});
+
+
+test('education cost decreases as progress increases; stale price cannot charge', () => {
+  useGameStore.setState({ courseWeeksCompleted: retailCourse.duration - 1 });
+  const store = useGameStore.getState();
+  expect(store.speedUpEducationWithAd('retail_basics', retailCost)).toBe(false);
+  expect(useGameStore.getState().profile.gems).toBe(20);
+  expect(store.speedUpEducationWithAd('retail_basics', 1)).toBe(true);
+  expect(useGameStore.getState().profile.gems).toBe(19);
+});
+
+test.each(['project', 'upgrade'] as const)('permanent %s slots spend PP once and preserve Gems', kind => {
+  const biz = createBusiness('coffee_shop', 'Test', 1, 1, 1)!;
+  const store = useGameStore.getState();
+  const buy = kind === 'project' ? store.unlockBusinessProjectSlot : store.unlockBusinessUpgradeSlot;
+  const cost = kind === 'project' ? BUSINESS_PROJECT_SLOT_2_PP_COST : BUSINESS_UPGRADE_SLOT_2_PP_COST;
+  useGameStore.setState({ businesses: [biz], profile: { ...INITIAL_PROFILE, gems: 20, prestigePoints: cost - 1 } });
+  expect(buy(biz.id)).toBe(false);
+  useGameStore.setState({ profile: { ...INITIAL_PROFILE, gems: 20, prestigePoints: cost * 2 } });
+  expect(buy(biz.id)).toBe(true);
+  expect(buy(biz.id)).toBe(false);
+  expect(useGameStore.getState().profile).toMatchObject({ gems: 20, prestigePoints: cost });
+});
+
+test('stale company capacity confirmation cannot purchase a second slot', () => {
+  useGameStore.setState({ profile: { ...INITIAL_PROFILE, gems: 100, prestigePoints: 100, businessCapacity: 2 } });
+  const store = useGameStore.getState();
+  expect(store.purchaseBusinessCapacitySlot(2)).toBe(true);
+  expect(store.purchaseBusinessCapacitySlot(2)).toBe(false);
+  expect(useGameStore.getState().profile).toMatchObject({ gems: 90, prestigePoints: 90, businessCapacity: 3 });
 });
