@@ -402,3 +402,26 @@ describe('corporate team morale actions', () => {
     expect(applyMoraleAction(business, 'company_party', 'operations')).toEqual({ updatedBusiness: null, cost: 0 });
   });
 });
+
+describe('morale action scope refinements', () => {
+  test('named-only activity retains legacy pricing without changing departments', () => {
+    const business = makeCorporateBusiness();
+    const workforce = business.corporateWorkforce!;
+    workforce.departments.operations.morale = 40;
+    const result = applyMoraleAction(business, 'company_party', 'named');
+    expect(result.cost).toBe(business.employees.length * 3750);
+    expect(result.updatedBusiness?.employees[0].morale).toBe(87);
+    expect(result.updatedBusiness?.corporateWorkforce).toBe(workforce);
+  });
+
+  test('targeted preview shows actual capped department improvement and participant count', () => {
+    const business = makeCorporateBusiness();
+    const department = business.corporateWorkforce!.departments.operations;
+    department.morale = 90.5;
+    const preview = getMoraleActionPreview(business, 'company_party', 'operations');
+    expect(preview?.participants).toBe(department.headcount);
+    expect(preview?.departmentMoraleAfter).toEqual([{ id: 'operations', before: 90.5, after: 92 }]);
+    expect(preview?.departmentGain).toBe(1.5);
+    expect(applyMoraleAction(business, 'company_party', 'operations').updatedBusiness?.corporateWorkforce?.departments.operations.morale).toBe(92);
+  });
+});
