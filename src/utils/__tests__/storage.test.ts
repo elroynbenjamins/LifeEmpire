@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { INITIAL_GAME_STATE, INITIAL_PROFILE } from '../../types/game';
-import { loadAllSlotMeta, loadGame, loadProfile, saveGame } from '../storage';
+import { loadAllSlotMeta, loadGame, loadProfile, saveGame, saveProfile } from '../storage';
 
 describe('save storage and migrations', () => {
   beforeEach(async () => {
@@ -27,5 +27,19 @@ describe('save storage and migrations', () => {
     expect(loaded?.playerName).toBe('Tester');
     expect(loaded?.cash).toBe(12_345);
     expect(metadata[1]).toMatchObject({ playerName: 'Tester', week: 8, year: 3, cash: 12_345 });
+  });
+
+  test('billing persistence propagates write failures instead of reporting success', async () => {
+    const failure = new Error('Storage unavailable');
+    const write = jest.spyOn(AsyncStorage, 'setItem').mockRejectedValueOnce(failure);
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await expect(saveProfile({ ...INITIAL_PROFILE, gems: 100 }, true)).rejects.toThrow('Storage unavailable');
+      await expect(saveProfile({ ...INITIAL_PROFILE, gems: 100 }, true)).resolves.toBeUndefined();
+      expect((await loadProfile()).gems).toBe(100);
+    } finally {
+      write.mockRestore();
+      log.mockRestore();
+    }
   });
 });
