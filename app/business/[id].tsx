@@ -1,3 +1,4 @@
+import { BUSINESS_PROJECT_SLOT_2_PP_COST, BUSINESS_UPGRADE_SLOT_2_PP_COST, TEMPORARY_BUSINESS_SLOT_GEM_COST } from '../../src/services/businessSlotPurchases';
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Modal, TextInput, useWindowDimensions, Image, LayoutChangeEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,7 +23,6 @@ import {
   BUSINESS_LEVEL_REPUTATION_REQUIREMENTS, getAllBusinessLocationTemplates, getScaledLocationCosts, canStartBusinessExpansion,
   getBusinessHealthScore, BUSINESS_STRATEGIES, BUSINESS_DELEGATION_POLICIES,
   getBusinessDecisionChoiceCost, getPlayerOwnershipPct,
-  BUSINESS_PROJECT_SLOT_2_GEM_COST, BUSINESS_UPGRADE_SLOT_2_GEM_COST,
   getBusinessProjectSlotLimit, getBusinessUpgradeSlotLimit,
 } from '../../src/engine/businessEngine';
 import { getEconomicCycleEffects, inflated } from '../../src/engine/economyEngine';
@@ -468,7 +468,7 @@ export default function BusinessDetailScreen() {
 
   const handleTemporarySlot = (kind: 'project' | 'upgrade') => {
     const free = getAdFreeSlotRewardUsage().available;
-    confirmAction(kind === 'project' ? 'Temporary project slot' : 'Temporary upgrade slot', free ? 'Use your daily supporter benefit for one additional task? This is not a permanent unlock.' : 'Spend 5 Gems for one additional task? This is not a permanent unlock.', () => {
+    confirmAction(kind === 'project' ? 'Temporary project slot' : 'Temporary upgrade slot', free ? 'Use your daily supporter benefit for one additional task? This is not a permanent unlock.' : `Spend ${TEMPORARY_BUSINESS_SLOT_GEM_COST} Gems for one additional task? This is not a permanent unlock.`, () => {
       const success = free ? claimAdFreeBusinessSlotReward(biz.id, kind)
         : kind === 'project' ? grantTemporaryBusinessProjectSlot(biz.id) : grantTemporaryBusinessUpgradeSlot(biz.id);
       setSlotBoostMessage({ kind, text: success ? 'Slot 2 is ready for one extra task.' : 'Slot unavailable or insufficient Gems.' });
@@ -2434,13 +2434,13 @@ export default function BusinessDetailScreen() {
               <Pressable
                 accessibilityRole="button"
                 hitSlop={10}
-                style={[styles.slotMiniButton, (!adFreeSlotReward.available && (profile.gems ?? 0) < 5) && styles.disabledRow]}
-                disabled={!adFreeSlotReward.available && (profile.gems ?? 0) < 5}
+                style={[styles.slotMiniButton, (!adFreeSlotReward.available && (profile.gems ?? 0) < TEMPORARY_BUSINESS_SLOT_GEM_COST) && styles.disabledRow]}
+                disabled={!adFreeSlotReward.available && (profile.gems ?? 0) < TEMPORARY_BUSINESS_SLOT_GEM_COST}
                 onPress={() => handleTemporarySlot('project')}
               >
                 <Ionicons name={adFreeSlotReward.available ? "gift-outline" : "diamond-outline"} size={12} color={Colors.info} />
                 <Text style={styles.slotMiniButtonText}>
-                  {adFreeSlotReward.available ? 'Free · 1 task' : '5 Gems · 1 task'}
+                  {adFreeSlotReward.available ? 'Free · 1 task' : `${TEMPORARY_BUSINESS_SLOT_GEM_COST} Gems · 1 task`}
                 </Text>
               </Pressable>
             )}
@@ -2448,17 +2448,17 @@ export default function BusinessDetailScreen() {
               <Pressable
                 accessibilityRole="button"
                 hitSlop={10}
-                style={[styles.slotMiniButton, styles.slotGemButton, (profile.gems ?? 0) < BUSINESS_PROJECT_SLOT_2_GEM_COST && styles.disabledRow]}
-                disabled={(profile.gems ?? 0) < BUSINESS_PROJECT_SLOT_2_GEM_COST}
-                accessibilityLabel={`Permanently unlock a second project slot for ${BUSINESS_PROJECT_SLOT_2_GEM_COST} Gems`}
+                style={[styles.slotMiniButton, styles.slotGemButton, (profile.prestigePoints ?? 0) < BUSINESS_PROJECT_SLOT_2_PP_COST && styles.disabledRow]}
+                disabled={(profile.prestigePoints ?? 0) < BUSINESS_PROJECT_SLOT_2_PP_COST}
+                accessibilityLabel={`Permanently unlock a second project slot for ${BUSINESS_PROJECT_SLOT_2_PP_COST} PP`}
                 onPress={() => confirmAction(
                   'Unlock Project Slot 2',
-                  `Spend ${BUSINESS_PROJECT_SLOT_2_GEM_COST} gems to permanently run two projects at once for this business?`,
-                  () => unlockBusinessProjectSlot(biz.id),
+                  `Spend ${BUSINESS_PROJECT_SLOT_2_PP_COST} PP to permanently run two projects at once for this business?`,
+                  () => { const success = unlockBusinessProjectSlot(biz.id); setSlotBoostMessage({ kind: 'project', text: success ? 'Permanent slot unlocked.' : 'Slot already unlocked or insufficient PP.' }); },
                 )}
               >
                 <Ionicons name="diamond-outline" size={11} color={Colors.warning} />
-                <Text style={styles.slotGemButtonText}>Permanent · {BUSINESS_PROJECT_SLOT_2_GEM_COST}</Text>
+                <Text style={styles.slotGemButtonText}>{BUSINESS_PROJECT_SLOT_2_PP_COST} PP · Permanent</Text>
               </Pressable>
             )}
             {biz.projectSlot2Unlocked && <Text style={styles.slotPermanentLabel}>2 permanent</Text>}
@@ -2704,13 +2704,13 @@ export default function BusinessDetailScreen() {
                 <Pressable
                   accessibilityRole="button"
                   hitSlop={10}
-                  style={[styles.slotMiniButton, (!adFreeSlotReward.available && (profile.gems ?? 0) < 5) && styles.disabledRow]}
-                  disabled={!adFreeSlotReward.available && (profile.gems ?? 0) < 5}
+                  style={[styles.slotMiniButton, (!adFreeSlotReward.available && (profile.gems ?? 0) < TEMPORARY_BUSINESS_SLOT_GEM_COST) && styles.disabledRow]}
+                  disabled={!adFreeSlotReward.available && (profile.gems ?? 0) < TEMPORARY_BUSINESS_SLOT_GEM_COST}
                   onPress={() => handleTemporarySlot('upgrade')}
                 >
                   <Ionicons name={adFreeSlotReward.available ? "gift-outline" : "diamond-outline"} size={12} color={Colors.info} />
                   <Text style={styles.slotMiniButtonText}>
-                    {adFreeSlotReward.available ? 'Free · 1 task' : '5 Gems · 1 task'}
+                    {adFreeSlotReward.available ? 'Free · 1 task' : `${TEMPORARY_BUSINESS_SLOT_GEM_COST} Gems · 1 task`}
                   </Text>
                 </Pressable>
               )}
@@ -2718,17 +2718,17 @@ export default function BusinessDetailScreen() {
                 <Pressable
                   accessibilityRole="button"
                   hitSlop={10}
-                  style={[styles.slotMiniButton, styles.slotGemButton, (profile.gems ?? 0) < BUSINESS_UPGRADE_SLOT_2_GEM_COST && styles.disabledRow]}
-                  disabled={(profile.gems ?? 0) < BUSINESS_UPGRADE_SLOT_2_GEM_COST}
-                  accessibilityLabel={`Permanently unlock a second upgrade slot for ${BUSINESS_UPGRADE_SLOT_2_GEM_COST} Gems`}
+                  style={[styles.slotMiniButton, styles.slotGemButton, (profile.prestigePoints ?? 0) < BUSINESS_UPGRADE_SLOT_2_PP_COST && styles.disabledRow]}
+                  disabled={(profile.prestigePoints ?? 0) < BUSINESS_UPGRADE_SLOT_2_PP_COST}
+                  accessibilityLabel={`Permanently unlock a second upgrade slot for ${BUSINESS_UPGRADE_SLOT_2_PP_COST} PP`}
                   onPress={() => confirmAction(
                     'Unlock Upgrade Slot 2',
-                    `Spend ${BUSINESS_UPGRADE_SLOT_2_GEM_COST} gems to permanently run two upgrades at once for this business?`,
-                    () => unlockBusinessUpgradeSlot(biz.id),
+                    `Spend ${BUSINESS_UPGRADE_SLOT_2_PP_COST} PP to permanently run two upgrades at once for this business?`,
+                    () => { const success = unlockBusinessUpgradeSlot(biz.id); setSlotBoostMessage({ kind: 'upgrade', text: success ? 'Permanent slot unlocked.' : 'Slot already unlocked or insufficient PP.' }); },
                   )}
                 >
                   <Ionicons name="diamond-outline" size={11} color={Colors.warning} />
-                  <Text style={styles.slotGemButtonText}>Permanent · {BUSINESS_UPGRADE_SLOT_2_GEM_COST}</Text>
+                  <Text style={styles.slotGemButtonText}>{BUSINESS_UPGRADE_SLOT_2_PP_COST} PP · Permanent</Text>
                 </Pressable>
               )}
               {biz.upgradeSlot2Unlocked && <Text style={styles.slotPermanentLabel}>2 permanent</Text>}
