@@ -9,6 +9,7 @@ import GameCard from '../../src/components/GameCard';
 import ScreenHeader from '../../src/components/ScreenHeader';
 import ProgressBar from '../../src/components/ProgressBar';
 import GameButton from '../../src/components/GameButton';
+import { showGameDialog } from '../../src/components/GameDialog';
 import StatusPill from '../../src/components/StatusPill';
 import useGameStore from '../../src/store/gameStore';
 import { formatCurrency } from '../../src/utils/format';
@@ -17,8 +18,6 @@ import { getTotalWeeklyExpenses, getWeeklyCourseCost } from '../../src/engine/fi
 import { calculatePartnerContribution } from '../../src/engine/relationshipEngine';
 import { meetsExperienceRequirement } from '../../src/engine/educationEngine';
 import coursesData from '../../src/data/courses.json';
-import { loadRewardedAd, showRewardedAd } from '../../src/services/adManager';
-import { shouldSimulateNativeFeatures } from '../../src/services/runtimeEnvironment';
 import { disciplineImages } from '../../src/assets/progressionImages';
 import { getEducationAvailabilityNotice } from '../../src/engine/playerNotificationEngine';
 import { getStudentStudyDuration, getStudentWorkOption, getStudentWorkTier } from '../../src/engine/studentWork';
@@ -60,11 +59,7 @@ export default function EducationScreen() {
   const enrollCourse = useGameStore((s) => s?.enrollCourse);
   const speedUpEducationWithAd = useGameStore((s) => s?.speedUpEducationWithAd);
   const getAdFreeEducationRewardUsage = useGameStore((s) => s.getAdFreeEducationRewardUsage);
-  const claimAdFreeEducationReward = useGameStore((s) => s.claimAdFreeEducationReward);
-  const [adMessage, setAdMessage] = useState('');
-  const [simulatedAdReady, setSimulatedAdReady] = useState(false);
-  const [simulatedAdPlaying, setSimulatedAdPlaying] = useState(false);
-  const [nativeAdPhase, setNativeAdPhase] = useState<'idle' | 'loading' | 'showing'>('idle');
+  const [boostMessage, setBoostMessage] = useState('');
   const [courseLevel, setCourseLevel] = useState<1 | 2 | 3>(1);
   const [showCompleted, setShowCompleted] = useState(false);
   const [showAllCourses, setShowAllCourses] = useState(false);
@@ -83,7 +78,7 @@ export default function EducationScreen() {
   const partTimeJob = useGameStore((s) => s?.partTimeJob ?? false);
   const studentWorkTier = useGameStore((s) => s?.studentWorkTier ?? null);
   const studentWork = getStudentWorkOption(getStudentWorkTier({ partTimeJob, studentWorkTier }));
-  const adsRemoved = useGameStore((s) => s.profile?.adsRemoved ?? false);
+  const gems = useGameStore((s) => s.profile?.gems ?? 0);
   const adFreeEducationReward = getAdFreeEducationRewardUsage();
   const educationNotice = getEducationAvailabilityNotice({
     currentCourseId: currentCourseId ?? null,
@@ -102,50 +97,14 @@ export default function EducationScreen() {
     enrollCourse?.(courseId);
   };
 
-  const speedUp = async () => {
-    if (adsRemoved) {
-      const claimed = claimAdFreeEducationReward();
-      setAdMessage(claimed
-        ? 'Daily ad-free education boost claimed.'
-        : 'Today’s ad-free education boost has already been used.');
-      return;
-    }
-
-    const grant = () => { speedUpEducationWithAd?.(); setAdMessage('Education completed!'); };
-    if (shouldSimulateNativeFeatures()) {
-      if (simulatedAdReady) {
-        setSimulatedAdReady(false);
-        grant();
-        return;
-      }
-      if (simulatedAdPlaying) return;
-      setSimulatedAdPlaying(true);
-      setAdMessage('Simulated ad playing — watch until the reward becomes available.');
-      setTimeout(() => {
-        setSimulatedAdPlaying(false);
-        setSimulatedAdReady(true);
-        setAdMessage('Ad watched. Tap the reward button to complete your education.');
-      }, 5000);
-      return;
-    }
-
-    if (nativeAdPhase !== 'idle') return;
-    setNativeAdPhase('loading');
-    setAdMessage('Loading advertisement...');
-    try {
-      const loaded = await loadRewardedAd('education');
-      if (!loaded) {
-        setAdMessage('Ad unavailable or another rewarded ad is already active. Please try again.');
-        return;
-      }
-      setNativeAdPhase('showing');
-      setAdMessage('Advertisement is playing...');
-      if (!(await showRewardedAd(grant))) {
-        setAdMessage('No reward earned. Watch the complete ad to finish your education.');
-      }
-    } finally {
-      setNativeAdPhase('idle');
-    }
+  const speedUp = () => {
+    const cost = adFreeEducationReward.available ? 0 : 10;
+    showGameDialog({
+      title: 'Finish education now?',
+      message: cost ? 'Spend 10 Gems to instantly complete this education?' : 'Use your daily instant completion benefit?',
+      confirmText: 'Complete',
+      onConfirm: () => setBoostMessage(speedUpEducationWithAd?.() ? 'Education completed!' : 'Completion is unavailable. Check your Gems balance.'),
+    });
   };
 
   const groupedCourses: Record<string, any[]> = {};
@@ -197,19 +156,8 @@ export default function EducationScreen() {
           const adjDur = getStudentStudyDuration((currentCourse.duration ?? 1), studentWork?.id ?? null);
           const remaining = Math.max(0, adjDur - courseWeeksCompleted);
           const accent = levelAccent(currentCourse.level ?? 1);
-          const nativeAdBusy = nativeAdPhase !== 'idle';
-          const rewardDisabled = simulatedAdPlaying || nativeAdBusy || (adsRemoved && !adFreeEducationReward.available);
-          const rewardLabel = adsRemoved
-            ? (adFreeEducationReward.available ? 'Claim Daily Instant Completion' : 'Daily Instant Completion Used')
-            : nativeAdPhase === 'loading'
-              ? 'Loading Ad...'
-              : nativeAdPhase === 'showing'
-                ? 'Ad Playing...'
-                : simulatedAdReady
-                  ? 'Claim Reward • Finish Education'
-                  : simulatedAdPlaying
-                    ? 'Watching Ad...'
-                    : 'Watch Ad • Finish Education';
+          const rewardDisabled = !adFreeEducationReward.available && gems < 10;
+          const rewardLabel = adFreeEducationReward.available ? 'Claim Daily Instant Completion' : 'Finish Education · 10 Gems';
 
           return (
             <GameCard
@@ -261,32 +209,24 @@ export default function EducationScreen() {
               <View style={styles.boostPanel}>
                 <View style={styles.boostHeader}>
                   <View style={styles.boostIcon}>
-                    <Ionicons name={adsRemoved ? 'gift-outline' : 'play-circle-outline'} size={18} color={Colors.education} />
+                    <Ionicons name={adFreeEducationReward.available ? 'gift-outline' : 'diamond-outline'} size={18} color={Colors.education} />
                   </View>
                   <View style={styles.boostCopy}>
-                    <Text style={styles.boostTitle}>Daily Education Boost</Text>
+                    <Text style={styles.boostTitle}>Instant Education</Text>
                     <Text style={styles.boostText}>
-                      {adsRemoved
-                        ? 'Remove Ads benefit • one instant completion per day across all save slots.'
-                        : 'Optional rewarded ad • instantly completes the current education.'}
+                      {adFreeEducationReward.available ? 'Your daily supporter benefit is available across all saves.' : 'Optional: spend 10 Gems to instantly complete the current education.'}
                     </Text>
                   </View>
                 </View>
                 <GameButton
                   accentColor={Colors.education}
-                  icon={adsRemoved
-                    ? 'gift-outline'
-                    : nativeAdPhase !== 'idle'
-                      ? 'hourglass-outline'
-                      : simulatedAdReady
-                        ? 'checkmark-circle-outline'
-                        : 'play-circle'}
+                  icon={adFreeEducationReward.available ? 'gift-outline' : 'diamond-outline'}
                   label={rewardLabel}
                   onPress={speedUp}
                   disabled={rewardDisabled}
                   style={styles.boostAction}
                 />
-                {!!adMessage && <Text style={styles.adMessage}>{adMessage}</Text>}
+                {!!boostMessage && <Text style={styles.boostMessage}>{boostMessage}</Text>}
               </View>
             </GameCard>
           );
@@ -522,7 +462,7 @@ const styles = StyleSheet.create({
   boostTitle: { color: Colors.textPrimary, fontSize: 12, fontWeight: '800' },
   boostText: { color: Colors.textMuted, fontSize: 10, lineHeight: 14, marginTop: 2 },
   boostAction: { minHeight: 46 },
-  adMessage: { color: Colors.textSecondary, textAlign: 'center', marginTop: 6, fontSize: 10, lineHeight: 14 },
+  boostMessage: { color: Colors.textSecondary, textAlign: 'center', marginTop: 6, fontSize: 10, lineHeight: 14 },
   emptyCurrentRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   emptyCurrentIcon: { width: 42, height: 42, borderRadius: 12, backgroundColor: `${Colors.education}12`, borderWidth: 1, borderColor: `${Colors.education}33`, alignItems: 'center', justifyContent: 'center' },
   hint: { flex: 1, color: Colors.textMuted, fontSize: 12, lineHeight: 17 },

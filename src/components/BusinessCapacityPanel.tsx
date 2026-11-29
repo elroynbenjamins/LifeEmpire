@@ -12,8 +12,6 @@ import {
   getNextBusinessCapacityCost,
   MAX_BUSINESS_CAPACITY,
 } from '../engine/businessCapacityEngine';
-import { loadRewardedAd, showRewardedAd } from '../services/adManager';
-import { shouldSimulateNativeFeatures } from '../services/runtimeEnvironment';
 import { getLocalDayKey } from '../services/adRewardEntitlements';
 
 export default function BusinessCapacityPanel({ compact = false }: { compact?: boolean }) {
@@ -22,12 +20,11 @@ export default function BusinessCapacityPanel({ compact = false }: { compact?: b
   const purchaseSlot = useGameStore((state) => state.purchaseBusinessCapacitySlot);
   const grantAdSlot = useGameStore((state) => state.grantBusinessCapacityAdUnlock);
   const [message, setMessage] = useState('');
-  const [loadingAd, setLoadingAd] = useState(false);
 
   const capacity = getBusinessCapacity(profile);
   const nextCost = getNextBusinessCapacityCost(profile);
   const isFull = capacity >= MAX_BUSINESS_CAPACITY;
-  const rewardAvailable = canClaimBusinessCapacityReward(profile, getLocalDayKey());
+  const rewardAvailable = profile.adsRemoved && canClaimBusinessCapacityReward(profile, getLocalDayKey());
   const currencyAffordable = !!nextCost
     && (profile.prestigePoints ?? 0) >= nextCost.prestigePoints
     && (profile.gems ?? 0) >= nextCost.gems;
@@ -37,31 +34,9 @@ export default function BusinessCapacityPanel({ compact = false }: { compact?: b
     setMessage(success ? 'Permanent company slot unlocked.' : 'You need both the required PP and Gems.');
   };
 
-  const unlockWithAd = async () => {
-    if (isFull || loadingAd || !rewardAvailable) return;
-    if (profile.adsRemoved || shouldSimulateNativeFeatures()) {
-      const success = grantAdSlot();
-      setMessage(success
-        ? (profile.adsRemoved ? 'Ad-free permanent company slot unlocked.' : 'Simulated rewarded ad completed — permanent slot unlocked.')
-        : 'This daily company-slot unlock is not available right now.');
-      return;
-    }
-
-    setLoadingAd(true);
-    setMessage('Loading rewarded ad...');
-    const loaded = await loadRewardedAd('business_company_slot');
-    if (!loaded) {
-      setLoadingAd(false);
-      setMessage('Ad unavailable. Please try again later.');
-      return;
-    }
-
-    const earned = await showRewardedAd(() => {
-      const success = grantAdSlot();
-      if (success) setMessage('Permanent company slot unlocked.');
-    });
-    setLoadingAd(false);
-    if (!earned) setMessage('Watch the full ad to unlock the permanent company slot.');
+  const claimSupporterSlot = () => {
+    const success = grantAdSlot();
+    setMessage(success ? 'Permanent company slot unlocked.' : 'Daily supporter benefit unavailable.');
   };
 
   return (
@@ -116,33 +91,12 @@ export default function BusinessCapacityPanel({ compact = false }: { compact?: b
             disabled={!currencyAffordable}
           />
 
-          <View style={styles.orRow}>
-            <View style={styles.line} />
-            <Text style={styles.orText}>OR</Text>
-            <View style={styles.line} />
-          </View>
-
-          <GameButton
-            compact
-            accentColor={Colors.info}
-            icon={profile.adsRemoved ? 'gift-outline' : 'play-circle-outline'}
-            label={
-              loadingAd
-                ? 'Loading Ad...'
-                : !rewardAvailable
-                  ? 'Company Slot Claimed Today'
-                  : profile.adsRemoved
-                    ? 'Claim Ad-Free +1 Company Slot'
-                    : 'Watch Ad • +1 Company Slot'
-            }
-            onPress={unlockWithAd}
-            disabled={loadingAd || !rewardAvailable}
-          />
-          <Text style={styles.adHelper}>
-            {profile.adsRemoved
-              ? 'Remove Ads benefit: claim one permanent +1 company slot per day, up to 10.'
-              : 'One completed rewarded ad can permanently unlock +1 company slot, up to 10.'}
-          </Text>
+          {profile.adsRemoved && <>
+            <GameButton compact accentColor={Colors.info} icon="gift-outline"
+              label={rewardAvailable ? 'Claim Daily Company Slot' : 'Company Slot Claimed Today'}
+              onPress={claimSupporterSlot} disabled={!rewardAvailable} />
+            <Text style={styles.adHelper}>Legacy supporter benefit: one permanent company slot per day, up to 10.</Text>
+          </>}
         </>
       )}
 

@@ -7,19 +7,13 @@ import { Colors } from '../src/theme/colors';
 import ScreenHeader from '../src/components/ScreenHeader';
 import ScreenTabs from '../src/components/ScreenTabs';
 import GameCard from '../src/components/GameCard';
-import StatusPill from '../src/components/StatusPill';
 import useGameStore from '../src/store/gameStore';
 import { formatCurrency } from '../src/utils/format';
-import { AD_CONFIG } from '../src/services/adConfig';
-import { getLastAdIssue, loadRewardedAd, showRewardedAd } from '../src/services/adManager';
-import { AD_GEM_REWARD, GEM_CASH_RATE } from '../src/constants/rewards';
-import { connectStore, disconnectStore, GEM_PRODUCTS, isNativeStoreAvailable, purchaseProduct, REMOVE_ADS_PRODUCT_ID, restoreRemoveAds, StoreProduct } from '../src/services/iapManager';
+import { GEM_CASH_RATE } from '../src/constants/rewards';
+import { connectStore, disconnectStore, GEM_PRODUCTS, isNativeStoreAvailable, purchaseProduct, restoreRemoveAds, StoreProduct } from '../src/services/iapManager';
 import { saveProfile } from '../src/utils/storage';
 import { showGameDialog } from '../src/components/GameDialog';
 import { fulfillPurchase } from '../src/services/purchaseFulfillment';
-import { canRequestAds, showAdPrivacyOptions } from '../src/services/adPrivacyManager';
-import { shouldSimulateNativeFeatures } from '../src/services/runtimeEnvironment';
-import { REMOVE_ADS_DAILY_GEM_REWARD_AMOUNT } from '../src/services/adRewardEntitlements';
 
 export default function SupportScreen() {
   const router = useRouter();
@@ -32,20 +26,15 @@ export default function SupportScreen() {
   const claimDailyLoginReward = useGameStore((s) => s.claimDailyLoginReward);
   const cash = useGameStore((s) => s?.cash ?? 0);
   const [convertAmount, setConvertAmount] = useState('');
-  const [adState, setAdState] = useState<'idle' | 'loading' | 'showing' | 'success' | 'error'>('idle');
   const [adMessage, setAdMessage] = useState('');
   const [storeProducts, setStoreProducts] = useState<Record<string, StoreProduct>>({});
   const [purchaseMessage, setPurchaseMessage] = useState('');
   const [purchasing, setPurchasing] = useState(false);
-  const [privacyMessage, setPrivacyMessage] = useState('');
-  const [adDiagnostic, setAdDiagnostic] = useState('');
-  const [checkingAd, setCheckingAd] = useState(false);
   const [loginMessage, setLoginMessage] = useState('');
   const [activeTab, setActiveTab] = useState<'rewards' | 'store' | 'help'>('rewards');
 
   const gems = profile?.gems ?? 0;
   const adUsage = getAdUsage?.() ?? { watchedToday: 0, remaining: 5, limit: 5, limitReached: false };
-  const useSimulatedAd = shouldSimulateNativeFeatures();
   const storeAvailable = isNativeStoreAvailable();
   const adsRemoved = profile?.adsRemoved ?? false;
   const loginStatus = getDailyLoginStatus();
@@ -59,13 +48,13 @@ export default function SupportScreen() {
           const result = fulfillPurchase(state.profile, productId, purchaseId);
           if (!result.recognized) throw new Error(`Unknown store product: ${productId}`);
           if (!result.duplicate) {
-            useGameStore.setState({ profile: result.profile, showScheduledAd: result.profile.adsRemoved ? false : state.showScheduledAd });
+            useGameStore.setState({ profile: result.profile });
             await saveProfile(result.profile);
           }
           await finish(result.isConsumable);
           if (mounted) setPurchaseMessage(result.duplicate
             ? 'This purchase was already applied.'
-            : result.gemsGranted > 0 ? `${result.gemsGranted} gems added.` : 'Ads removed permanently. Thank you!');
+            : result.gemsGranted > 0 ? `${result.gemsGranted} gems added.` : 'Supporter benefits restored.');
         } finally {
           if (mounted) setPurchasing(false);
         }
@@ -79,66 +68,10 @@ export default function SupportScreen() {
     return () => { mounted = false; disconnectStore(); };
   }, [setAdsRemoved]);
 
-  const handleWatchAd = useCallback(async () => {
-    if (adState === 'loading' || adState === 'showing') return;
-    if (adUsage.limitReached) {
-      setAdMessage(adsRemoved ? 'Today’s ad-free gem reward is already claimed.' : 'Daily ad limit reached');
-      return;
-    }
-
-    if (adsRemoved) {
-      const granted = grantAdReward?.() ?? false;
-      setAdState(granted ? 'success' : 'error');
-      setAdMessage(granted
-        ? `Ad-free reward claimed! +${REMOVE_ADS_DAILY_GEM_REWARD_AMOUNT} gems`
-        : 'Today’s ad-free gem reward is already claimed.');
-      setTimeout(() => { setAdState('idle'); setAdMessage(''); }, 3000);
-      return;
-    }
-
-    // Web and Expo Go do not include the native AdMob module, so use the same
-    // timed reward flow without attempting to load unavailable native code.
-    if (useSimulatedAd) {
-      setAdState('loading');
-      setAdMessage('');
-      setTimeout(() => {
-        setAdState('success');
-        grantAdReward?.();
-        setAdMessage(`Advertisement completed! +${AD_GEM_REWARD} gems`);
-        setTimeout(() => { setAdState('idle'); setAdMessage(''); }, 3000);
-      }, 2000);
-      return;
-    }
-
-    setAdState('loading');
-    setAdMessage('');
-
-    const loaded = await loadRewardedAd('gems');
-    if (!loaded) {
-      setAdState('error');
-      setAdMessage(`Ad unavailable right now. ${getLastAdIssue() ?? 'Please try again later.'}`);
-      setTimeout(() => { setAdState('idle'); setAdMessage(''); }, 3000);
-      return;
-    }
-
-    let rewardRejectedByLimit = false;
-    const shown = await showRewardedAd(() => {
-      const granted = grantAdReward?.() ?? false;
-      rewardRejectedByLimit = !granted;
-      setAdState(granted ? 'success' : 'error');
-      setAdMessage(granted
-        ? `Advertisement completed! +${AD_GEM_REWARD} gems`
-        : 'Your daily gem limit was already reached; no extra gems were granted.');
-      return granted;
-    });
-
-    if (!shown && !rewardRejectedByLimit) {
-      setAdState('error');
-      setAdMessage(`No reward earned. ${getLastAdIssue() ?? 'Watch the complete ad to receive gems.'}`);
-    }
-
-    setTimeout(() => { setAdState('idle'); setAdMessage(''); }, 3000);
-  }, [adState, adUsage.limitReached, adsRemoved, grantAdReward, useSimulatedAd]);
+  const handleSupporterReward = useCallback(() => {
+    const granted = grantAdReward?.() ?? false;
+    setAdMessage(granted ? 'Claimed 20 Gems!' : 'Daily supporter reward unavailable.');
+  }, [grantAdReward]);
 
   const handlePurchase = async (productId: string) => {
     if (!storeAvailable) {
@@ -160,42 +93,13 @@ export default function SupportScreen() {
       setPurchasing(true);
       if (await restoreRemoveAds()) {
         setAdsRemoved();
-        setPurchaseMessage('Remove Ads purchase restored.');
-      } else setPurchaseMessage('No Remove Ads purchase was found.');
+        setPurchaseMessage('Supporter benefits restored.');
+      } else setPurchaseMessage('No previous supporter purchase was found.');
     } catch {
       setPurchaseMessage('Purchases could not be restored right now.');
     } finally {
       setPurchasing(false);
     }
-  };
-
-  const handleAdDiagnostic = async () => {
-    if (checkingAd) return;
-    setCheckingAd(true);
-    try {
-      if (adsRemoved) {
-        setAdDiagnostic('Remove Ads is active. Advertisements are intentionally disabled; ad-free rewards remain available.');
-      } else if (useSimulatedAd) {
-        setAdDiagnostic('This is a web or Expo Go session. Native AdMob ads require an installed Android/iOS build.');
-      } else {
-        const allowed = await canRequestAds();
-        setAdDiagnostic(allowed
-          ? 'AdMob SDK and consent are ready. Actual ad availability depends on network access and Google ad inventory.'
-          : 'AdMob is not ready. Check your connection and advertising privacy settings, then retry.');
-      }
-    } catch {
-      setAdDiagnostic('Could not check advertising setup. Check your connection and try again.');
-    } finally {
-      setCheckingAd(false);
-    }
-  };
-
-  const handlePrivacyOptions = async () => {
-    setPrivacyMessage('Opening privacy settings…');
-    const shown = await showAdPrivacyOptions();
-    setPrivacyMessage(shown
-      ? 'Your advertising privacy choices were updated.'
-      : 'Privacy settings are only available when required in an installed Android or iOS build.');
   };
 
   const handleConvert = () => {
@@ -238,7 +142,6 @@ export default function SupportScreen() {
           eyebrow="ACCOUNT REWARDS"
           title="Support & Gems"
           accentColor={Colors.premium}
-          titleAccessory={<StatusPill compact icon={adsRemoved ? 'shield-checkmark-outline' : 'diamond-outline'} label={adsRemoved ? 'Ads removed' : 'Standard'} color={adsRemoved ? Colors.primary : Colors.premium} />}
         >
           <View style={styles.balanceRow}>
             <View style={styles.balanceItem}>
@@ -270,51 +173,22 @@ export default function SupportScreen() {
           <>
         <GameCard title="Daily Login Reward">
           <Text style={styles.desc}>Claim 10 gems once per day.</Text>
-          <Pressable style={[styles.adBtn, !loginStatus.available && styles.disabledBtn]} onPress={handleDailyLogin} disabled={!loginStatus.available}>
+          <Pressable style={[styles.rewardBtn, !loginStatus.available && styles.disabledBtn]} onPress={handleDailyLogin} disabled={!loginStatus.available}>
             <Ionicons name="gift" size={21} color={Colors.white} />
-            <Text style={styles.adBtnText}>{loginStatus.available ? `Claim ${loginStatus.reward} gems` : 'Claimed today'}</Text>
+            <Text style={styles.rewardBtnText}>{loginStatus.available ? `Claim ${loginStatus.reward} gems` : 'Claimed today'}</Text>
             {loginStatus.available && <View style={styles.claimDot} />}
           </Pressable>
           {loginMessage !== '' && <Text style={styles.purchaseMessage}>{loginMessage}</Text>}
         </GameCard>
 
-        {/* Rewarded gems / Remove Ads daily claims */}
-        <GameCard title={adsRemoved ? "Ad-Free Gem Reward" : "Watch an Ad"}>
-          <Text style={styles.desc}>
-            {adsRemoved
-              ? `Remove Ads owners can claim ${REMOVE_ADS_DAILY_GEM_REWARD_AMOUNT} gems once per day without watching an advertisement.`
-              : `${useSimulatedAd ? 'Complete a short simulated ad' : 'Watch a short ad'} and earn ${AD_GEM_REWARD} gems!`}
-          </Text>
-          {!adsRemoved && <View style={styles.adSupportNote}>
-            <Ionicons name="heart" size={17} color={Colors.warning} />
-            <Text style={styles.adSupportText}>
-              Watching is optional, but every completed ad helps support the continued development of Life Empire. Thank you!
-            </Text>
-          </View>}
-          {!adsRemoved && AD_CONFIG.USE_TEST_ADS && !useSimulatedAd && (
-            <Text style={styles.testAdLabel}>Test build: Google test advertisement</Text>
-          )}
-          <Pressable
-            style={[styles.adBtn, (adState === 'loading' || adState === 'showing' || adUsage.limitReached) && styles.disabledBtn]}
-            onPress={handleWatchAd}
-            disabled={adState === 'loading' || adState === 'showing' || adUsage.limitReached}
-          >
-            <Ionicons name={adsRemoved ? "gift" : "play-circle"} size={22} color={Colors.white} />
-            <Text style={styles.adBtnText}>
-              {adState === 'loading' ? 'Loading Ad...' :
-               adState === 'showing' ? 'Showing Ad...' :
-               adUsage.limitReached ? (adsRemoved ? 'Daily reward claimed' : 'Daily ad limit reached') :
-               adsRemoved
-                 ? `Claim +${REMOVE_ADS_DAILY_GEM_REWARD_AMOUNT} Gems`
-                 : `Watch Ad — ${adUsage.remaining}/${adUsage.limit} remaining today`}
-            </Text>
+        {adsRemoved && <GameCard title="Daily Supporter Reward">
+          <Text style={styles.desc}>Claim 20 Gems each day as a legacy supporter benefit.</Text>
+          <Pressable style={[styles.rewardBtn, adUsage.limitReached && styles.disabledBtn]} disabled={adUsage.limitReached} onPress={handleSupporterReward}>
+            <Ionicons name="gift" size={22} color={Colors.white} />
+            <Text style={styles.rewardBtnText}>{adUsage.limitReached ? 'Claimed today' : 'Claim 20 Gems'}</Text>
           </Pressable>
-          {adMessage !== '' && (
-            <Text style={[styles.adMsg, { color: adState === 'success' ? Colors.primary : adState === 'error' ? Colors.negative : Colors.textMuted }]}>
-              {adMessage}
-            </Text>
-          )}
-        </GameCard>
+          {!!adMessage && <Text style={styles.adMsg}>{adMessage}</Text>}
+        </GameCard>}
 
         {/* Convert Gems to Cash */}
         <GameCard title="Convert Gems → Cash">
@@ -348,23 +222,9 @@ export default function SupportScreen() {
 
         {activeTab === 'store' && (
           <>
-        <GameCard title="Remove Ads">
-          <View style={styles.removeAdsRow}>
-            <View style={styles.removeAdsCopy}>
-              <Text style={styles.removeAdsTitle}>{adsRemoved ? 'Ads Removed' : 'Play without advertisements'}</Text>
-              <Text style={styles.desc}>{adsRemoved ? 'Permanent and active across all save slots.' : 'One-time purchase. Removes advertisements across all save slots.'}</Text>
-            </View>
-            {!adsRemoved && <Pressable disabled={purchasing} style={[styles.packPriceBtn, purchasing && styles.disabledBtn]} onPress={() => handlePurchase(REMOVE_ADS_PRODUCT_ID)}>
-              <Text style={styles.packPrice}>{storeProducts[REMOVE_ADS_PRODUCT_ID]?.displayPrice ?? '€2.99'}</Text>
-            </Pressable>}
-          </View>
-          <Text style={styles.removeAdsBenefit}>
-            No ads, plus enhanced daily rewards: claim 20 Gems once per day instead of the standard 10-Gem ad reward, unlock one temporary second slot for either a Business project or Business upgrade each day, instantly complete one education activity per day, and permanently add +1 company capacity once per day until you reach the 10-company maximum.
-          </Text>
-          {!adsRemoved && storeAvailable && <Pressable onPress={handleRestore} disabled={purchasing}><Text style={styles.restoreText}>Restore purchase</Text></Pressable>}
-          {purchaseMessage !== '' && <Text style={styles.purchaseMessage}>{purchaseMessage}</Text>}
-        </GameCard>
-
+        {storeAvailable && !adsRemoved && <GameCard title="Restore previous benefits">
+          <Pressable onPress={handleRestore} disabled={purchasing}><Text style={styles.restoreText}>Restore purchase</Text></Pressable>
+        </GameCard>}
         {/* Buy Gems */}
         <GameCard title="Purchase Gems">
           <Text style={styles.desc}>{storeAvailable ? 'Prices below come directly from Google Play for your account region.' : 'Store prices are shown in the installed Google Play app.'}</Text>
@@ -379,6 +239,7 @@ export default function SupportScreen() {
               </View>
             </Pressable>
           ))}
+          {!!purchaseMessage && <Text style={styles.purchaseMessage}>{purchaseMessage}</Text>}
         </GameCard>
 
           </>
@@ -386,38 +247,17 @@ export default function SupportScreen() {
 
         {activeTab === 'help' && (
           <>
-        <GameCard title="Ad Troubleshooting">
-          <Text style={styles.desc}>If rewarded ads are not loading, check whether this installation can request ads. No reward is consumed by this check.</Text>
-          <Text style={styles.adDiagnosticMeta}>
-            Mode: {useSimulatedAd ? 'Web / Expo Go simulation' : AD_CONFIG.USE_TEST_ADS ? 'Google test ads' : 'Live Google AdMob'}
-          </Text>
-          <Pressable accessibilityRole="button" disabled={checkingAd} style={[styles.adDiagnosticBtn, checkingAd && styles.disabledBtn]}
-            onPress={handleAdDiagnostic}>
-            <Ionicons name="refresh-circle-outline" size={18} color={Colors.white}/>
-            <Text style={styles.adDiagnosticBtnText}>{checkingAd ? 'Checking…' : 'Check ad setup'}</Text>
-          </Pressable>
-          {adDiagnostic !== '' && <Text style={styles.purchaseMessage}>{adDiagnostic}</Text>}
-          {!!getLastAdIssue() && <Text style={styles.adDiagnosticMeta}>Last ad issue: {getLastAdIssue()}</Text>}
-          <Text style={styles.adDiagnosticMeta}>If AdMob is ready but ads never fill, contact support and mention this status and the last ad issue.</Text>
-        </GameCard>
-
-        <GameCard title="Advertising Privacy">
-          <Text style={styles.desc}>Review or change the consent choices used by Google AdMob.</Text>
+        <GameCard title="Privacy & Support">
           <View style={styles.privacyActions}>
-            <Pressable style={styles.adBtn} onPress={handlePrivacyOptions}>
-              <Ionicons name="shield-checkmark" size={20} color={Colors.white} />
-              <Text style={styles.adBtnText}>Privacy and cookie settings</Text>
-            </Pressable>
-            <Pressable style={styles.adBtn} onPress={() => router.push('/privacy')}>
+            <Pressable style={styles.rewardBtn} onPress={() => router.push('/privacy')}>
               <Ionicons name="document-text" size={20} color={Colors.white} />
-              <Text style={styles.adBtnText}>Read Privacy Policy</Text>
+              <Text style={styles.rewardBtnText}>Read Privacy Policy</Text>
             </Pressable>
-            <Pressable style={styles.adBtn} onPress={() => Linking.openURL('mailto:Developerelroy@gmail.com')}>
+            <Pressable style={styles.rewardBtn} onPress={() => Linking.openURL('mailto:Developerelroy@gmail.com')}>
               <Ionicons name="mail" size={20} color={Colors.white} />
-              <Text style={styles.adBtnText}>Contact Support</Text>
+              <Text style={styles.rewardBtnText}>Contact Support</Text>
             </Pressable>
           </View>
-          {privacyMessage !== '' && <Text style={styles.purchaseMessage}>{privacyMessage}</Text>}
         </GameCard>
           </>
         )}
@@ -436,8 +276,8 @@ const styles = StyleSheet.create({
   balanceLabel: { color: Colors.textMuted, fontSize: 12 },
   balanceDivider: { width: 1, height: 50, backgroundColor: Colors.cardBorder },
   desc: { color: Colors.textSecondary, fontSize: 14, marginBottom: 12 },
-  adBtn: { backgroundColor: Colors.premium, borderRadius: 12, padding: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  adBtnText: { color: Colors.white, fontSize: 16, fontWeight: '700' },
+  rewardBtn: { backgroundColor: Colors.premium, borderRadius: 12, padding: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  rewardBtnText: { color: Colors.white, fontSize: 16, fontWeight: '700' },
   adSupportNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, backgroundColor: Colors.elevated, borderRadius: 10, padding: 12, marginBottom: 12 },
   adSupportText: { flex: 1, color: Colors.textSecondary, fontSize: 13, lineHeight: 18 },
   testAdLabel: { color: Colors.warning, fontSize: 12, fontWeight: '700', textAlign: 'center', marginBottom: 10 },

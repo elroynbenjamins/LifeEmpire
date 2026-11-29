@@ -35,7 +35,7 @@ export async function connectStore(handlers: PurchaseHandlers): Promise<StorePro
         .catch(() => handlers.onError('The purchase was received but could not be granted. Please reopen Support to retry.'));
     });
     errorSub = iap.purchaseErrorListener((error) => handlers.onError(error.message));
-    const ids = [REMOVE_ADS_PRODUCT_ID, ...GEM_PRODUCTS.map((product) => product.id)];
+    const ids = GEM_PRODUCTS.map((product) => product.id);
     const products = await iap.fetchProducts({ skus: ids, type: 'in-app' });
     return (products ?? []).map((product) => ({ id: product.id, displayPrice: product.displayPrice }));
   } catch {
@@ -45,6 +45,7 @@ export async function connectStore(handlers: PurchaseHandlers): Promise<StorePro
 }
 
 export async function purchaseProduct(productId: string) {
+  if (!GEM_PRODUCTS.some(product => product.id === productId)) throw new Error('This product is no longer available.');
   if (!iap) throw new Error('The store is not connected.');
   await iap.requestPurchase({
     request: { apple: { sku: productId }, google: { skus: [productId] } },

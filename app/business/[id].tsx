@@ -25,8 +25,6 @@ import {
   BUSINESS_PROJECT_SLOT_2_GEM_COST, BUSINESS_UPGRADE_SLOT_2_GEM_COST,
   getBusinessProjectSlotLimit, getBusinessUpgradeSlotLimit,
 } from '../../src/engine/businessEngine';
-import { loadRewardedAd, showRewardedAd } from '../../src/services/adManager';
-import { shouldSimulateNativeFeatures } from '../../src/services/runtimeEnvironment';
 import { getEconomicCycleEffects, inflated } from '../../src/engine/economyEngine';
 import employeeRolesData from '../../src/data/employee_roles.json';
 import { businessTypeImages, employeeRoleImages } from '../../src/assets/progressionImages';
@@ -360,8 +358,7 @@ export default function BusinessDetailScreen() {
   const [showTrainingModal, setShowTrainingModal] = useState<string | null>(null); // employeeId
   const [showMoraleDropdown, setShowMoraleDropdown] = useState(false);
   const [showProjectsModal, setShowProjectsModal] = useState(false);
-  const [slotAdLoading, setSlotAdLoading] = useState<'project' | 'upgrade' | null>(null);
-  const [slotAdMessage, setSlotAdMessage] = useState<{ kind: 'project' | 'upgrade'; text: string } | null>(null);
+  const [slotBoostMessage, setSlotBoostMessage] = useState<{ kind: 'project' | 'upgrade'; text: string } | null>(null);
   const [showFundingNotice, setShowFundingNotice] = useState(newBusiness === '1');
   const [activeSection, setActiveSection] = useState<BusinessDetailSection>(() => requestedSection ?? 'overview');
   const [managementReportPeriod, setManagementReportPeriod] = useState<CorporateReportPeriod>('quarter');
@@ -448,7 +445,7 @@ export default function BusinessDetailScreen() {
     sectionTabScrollRef.current?.scrollTo({ x: Math.max(0, tabIndex * 86 - 18), animated: false });
   });
   useTutorialScreenBlocker(Boolean(
-    showBusinessTour || showCorporateWorkforceTour || showHireModal || showTransferModal || dialog || showTrainingModal || showProjectsModal || slotAdLoading
+    showBusinessTour || showCorporateWorkforceTour || showHireModal || showTransferModal || dialog || showTrainingModal || showProjectsModal
   ));
   useEffect(() => {
     // Low-balance warnings are handled globally, including away from this screen.
@@ -469,48 +466,12 @@ export default function BusinessDetailScreen() {
     );
   }
 
-  const handleSlotRewardedAd = async (kind: 'project' | 'upgrade') => {
-    if (slotAdLoading) return;
-    setSlotAdLoading(kind);
-    setSlotAdMessage(null);
-
-    if (profile.adsRemoved) {
-      const claimed = claimAdFreeBusinessSlotReward(biz.id, kind);
-      setSlotAdLoading(null);
-      setSlotAdMessage({
-        kind,
-        text: claimed
-          ? 'Daily ad-free Slot 2 reward claimed.'
-          : 'Today’s ad-free Slot 2 reward is already used or this slot is unavailable.',
-      });
-      return;
-    }
-
-    const grantSlot = () => {
-      if (kind === 'project') grantTemporaryBusinessProjectSlot(biz.id);
-      else grantTemporaryBusinessUpgradeSlot(biz.id);
-    };
-
-    if (shouldSimulateNativeFeatures()) {
-      grantSlot();
-      setSlotAdLoading(null);
-      setSlotAdMessage({ kind, text: 'Slot 2 is ready for one extra task.' });
-      return;
-    }
-
-    const placement = kind === 'project' ? 'business_project_slot' : 'business_upgrade_slot';
-    const loaded = await loadRewardedAd(placement);
-    if (!loaded) {
-      setSlotAdLoading(null);
-      setSlotAdMessage({ kind, text: 'Rewarded ad unavailable right now.' });
-      return;
-    }
-
-    const earned = await showRewardedAd(grantSlot);
-    setSlotAdLoading(null);
-    setSlotAdMessage({
-      kind,
-      text: earned ? 'Slot 2 is ready for one extra task.' : 'Watch the full ad to unlock Slot 2.',
+  const handleTemporarySlot = (kind: 'project' | 'upgrade') => {
+    const free = getAdFreeSlotRewardUsage().available;
+    confirmAction('Temporary Slot 2', free ? 'Use your daily supporter benefit for one extra task?' : 'Spend 5 Gems to unlock one extra task?', () => {
+      const success = free ? claimAdFreeBusinessSlotReward(biz.id, kind)
+        : kind === 'project' ? grantTemporaryBusinessProjectSlot(biz.id) : grantTemporaryBusinessUpgradeSlot(biz.id);
+      setSlotBoostMessage({ kind, text: success ? 'Slot 2 is ready for one extra task.' : 'Slot unavailable or insufficient Gems.' });
     });
   };
 
@@ -2473,13 +2434,13 @@ export default function BusinessDetailScreen() {
               <Pressable
                 accessibilityRole="button"
                 hitSlop={10}
-                style={[styles.slotMiniButton, (slotAdLoading === 'project' || (profile.adsRemoved && !adFreeSlotReward.available)) && styles.disabledRow]}
-                disabled={slotAdLoading !== null || (profile.adsRemoved && !adFreeSlotReward.available)}
-                onPress={() => handleSlotRewardedAd('project')}
+                style={[styles.slotMiniButton, (!adFreeSlotReward.available && (profile.gems ?? 0) < 5) && styles.disabledRow]}
+                disabled={!adFreeSlotReward.available && (profile.gems ?? 0) < 5}
+                onPress={() => handleTemporarySlot('project')}
               >
-                <Ionicons name={profile.adsRemoved ? "gift-outline" : "play-circle-outline"} size={12} color={Colors.info} />
+                <Ionicons name={adFreeSlotReward.available ? "gift-outline" : "diamond-outline"} size={12} color={Colors.info} />
                 <Text style={styles.slotMiniButtonText}>
-                  {slotAdLoading === 'project' ? 'Loading…' : profile.adsRemoved ? (adFreeSlotReward.available ? 'Daily Slot 2' : 'Daily used') : 'Ad Slot 2'}
+                  {adFreeSlotReward.available ? 'Daily Slot 2' : 'Temp · 5 Gems'}
                 </Text>
               </Pressable>
             )}
@@ -2500,9 +2461,9 @@ export default function BusinessDetailScreen() {
               </Pressable>
             )}
             {biz.projectSlot2Unlocked && <Text style={styles.slotPermanentLabel}>2 permanent</Text>}
-            {!biz.projectSlot2Unlocked && biz.temporaryProjectSlot2 && <Text style={styles.slotTemporaryLabel}>Ad slot ready</Text>}
+            {!biz.projectSlot2Unlocked && biz.temporaryProjectSlot2 && <Text style={styles.slotTemporaryLabel}>Temporary slot ready</Text>}
           </View>
-          {slotAdMessage?.kind === 'project' && <Text style={styles.slotMessage}>{slotAdMessage.text}</Text>}
+          {slotBoostMessage?.kind === 'project' && <Text style={styles.slotMessage}>{slotBoostMessage.text}</Text>}
           {/* Active projects */}
           {(biz.activeProjects ?? []).length > 0 && (
             <View style={{ marginBottom: 10 }}>
@@ -2742,13 +2703,13 @@ export default function BusinessDetailScreen() {
                 <Pressable
                   accessibilityRole="button"
                   hitSlop={10}
-                  style={[styles.slotMiniButton, (slotAdLoading === 'upgrade' || (profile.adsRemoved && !adFreeSlotReward.available)) && styles.disabledRow]}
-                  disabled={slotAdLoading !== null || (profile.adsRemoved && !adFreeSlotReward.available)}
-                  onPress={() => handleSlotRewardedAd('upgrade')}
+                  style={[styles.slotMiniButton, (!adFreeSlotReward.available && (profile.gems ?? 0) < 5) && styles.disabledRow]}
+                  disabled={!adFreeSlotReward.available && (profile.gems ?? 0) < 5}
+                  onPress={() => handleTemporarySlot('upgrade')}
                 >
-                  <Ionicons name={profile.adsRemoved ? "gift-outline" : "play-circle-outline"} size={12} color={Colors.info} />
+                  <Ionicons name={adFreeSlotReward.available ? "gift-outline" : "diamond-outline"} size={12} color={Colors.info} />
                   <Text style={styles.slotMiniButtonText}>
-                    {slotAdLoading === 'upgrade' ? 'Loading…' : profile.adsRemoved ? (adFreeSlotReward.available ? 'Daily Slot 2' : 'Daily used') : 'Ad Slot 2'}
+                    {adFreeSlotReward.available ? 'Daily Slot 2' : 'Temp · 5 Gems'}
                   </Text>
                 </Pressable>
               )}
@@ -2769,9 +2730,9 @@ export default function BusinessDetailScreen() {
                 </Pressable>
               )}
               {biz.upgradeSlot2Unlocked && <Text style={styles.slotPermanentLabel}>2 permanent</Text>}
-              {!biz.upgradeSlot2Unlocked && biz.temporaryUpgradeSlot2 && <Text style={styles.slotTemporaryLabel}>Ad slot ready</Text>}
+              {!biz.upgradeSlot2Unlocked && biz.temporaryUpgradeSlot2 && <Text style={styles.slotTemporaryLabel}>Temporary slot ready</Text>}
             </View>
-            {slotAdMessage?.kind === 'upgrade' && <Text style={styles.slotMessage}>{slotAdMessage.text}</Text>}
+            {slotBoostMessage?.kind === 'upgrade' && <Text style={styles.slotMessage}>{slotBoostMessage.text}</Text>}
 
             {activeUpgrades.map((active, index) => (
               <View key={`${active.upgradeId}:${index}`} style={{ padding: 9, backgroundColor: 'rgba(245,158,11,0.1)', borderRadius: 8, marginBottom: 7 }}>
