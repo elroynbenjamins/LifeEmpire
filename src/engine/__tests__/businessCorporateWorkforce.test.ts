@@ -1,5 +1,7 @@
 import {
   createBusiness,
+  applyMoraleAction,
+  getMoraleActionPreview,
   meetsMinStaffing,
   processBusinessWeek,
 } from '../businessEngine';
@@ -352,5 +354,74 @@ describe('corporate department workforce', () => {
 
     expect(acquired.corporateWorkforce).toBeTruthy();
     expect(getCorporateWorkforceWeeklyPayroll(acquired.corporateWorkforce)).toBeGreaterThan(0);
+  });
+});
+
+describe('corporate team morale actions', () => {
+  test('company party recovers low department morale even when named employees are already at 100', () => {
+    const business = makeCorporateBusiness();
+    business.employees = business.employees.map(employee => ({ ...employee, morale: 100 }));
+    const workforce = business.corporateWorkforce!;
+    workforce.departments.operations.morale = 46;
+    const result = applyMoraleAction(business, 'company_party');
+    expect(result.updatedBusiness?.corporateWorkforce?.departments.operations.morale).toBe(52);
+    expect(result.updatedBusiness?.employees.every(employee => employee.morale === 100)).toBe(true);
+    expect(workforce.departments.operations.morale).toBe(46);
+    expect(result.cost).toBe(3750 * (business.employees.length + Object.values(workforce.departments).reduce((sum, department) => sum + department.headcount, 0)));
+    expect(getMoraleActionPreview(business, 'company_party')?.cost).toBe(result.cost);
+  });
+
+  test('targeted morale action only affects the selected department and charges its headcount', () => {
+    const business = makeCorporateBusiness();
+    const workforce = business.corporateWorkforce!;
+    workforce.departments.operations.morale = 44;
+    workforce.departments.sales.morale = 45;
+    const result = applyMoraleAction(business, 'team_outing', 'operations');
+    expect(result.updatedBusiness?.corporateWorkforce?.departments.operations.morale).toBe(52);
+    expect(result.updatedBusiness?.corporateWorkforce?.departments.sales.morale).toBe(45);
+    expect(result.updatedBusiness?.employees).toEqual(business.employees);
+    expect(result.cost).toBe(workforce.departments.operations.headcount * 5000);
+  });
+
+  test('department cap matches simulation and capped actions do not charge', () => {
+    const business = makeCorporateBusiness();
+    business.employees = business.employees.map(employee => ({ ...employee, morale: 100 }));
+    for (const department of Object.values(business.corporateWorkforce!.departments)) department.morale = 92;
+    expect(applyMoraleAction(business, 'holiday_bonus')).toEqual({ updatedBusiness: null, cost: 0 });
+    expect(applyMoraleAction(business, 'company_party', 'operations')).toEqual({ updatedBusiness: null, cost: 0 });
+    business.corporateWorkforce!.departments.operations.morale = 90;
+    expect(getMoraleActionPreview(business, 'holiday_bonus', 'operations')?.departmentGain).toBe(2);
+    expect(applyMoraleAction(business, 'holiday_bonus', 'operations').updatedBusiness?.corporateWorkforce?.departments.operations.morale).toBe(92);
+  });
+
+  test('legacy small businesses retain named employee boosts and pricing', () => {
+    const business = { ...makeCorporateBusiness(), corporateWorkforce: null };
+    const result = applyMoraleAction(business, 'company_party');
+    expect(result.cost).toBe(business.employees.length * 3750);
+    expect(result.updatedBusiness?.employees[0].morale).toBe(87);
+    expect(applyMoraleAction(business, 'company_party', 'operations')).toEqual({ updatedBusiness: null, cost: 0 });
+  });
+});
+
+describe('morale action scope refinements', () => {
+  test('named-only activity retains legacy pricing without changing departments', () => {
+    const business = makeCorporateBusiness();
+    const workforce = business.corporateWorkforce!;
+    workforce.departments.operations.morale = 40;
+    const result = applyMoraleAction(business, 'company_party', 'named');
+    expect(result.cost).toBe(business.employees.length * 3750);
+    expect(result.updatedBusiness?.employees[0].morale).toBe(87);
+    expect(result.updatedBusiness?.corporateWorkforce).toBe(workforce);
+  });
+
+  test('targeted preview shows actual capped department improvement and participant count', () => {
+    const business = makeCorporateBusiness();
+    const department = business.corporateWorkforce!.departments.operations;
+    department.morale = 90.5;
+    const preview = getMoraleActionPreview(business, 'company_party', 'operations');
+    expect(preview?.participants).toBe(department.headcount);
+    expect(preview?.departmentMoraleAfter).toEqual([{ id: 'operations', before: 90.5, after: 92 }]);
+    expect(preview?.departmentGain).toBe(1.5);
+    expect(applyMoraleAction(business, 'company_party', 'operations').updatedBusiness?.corporateWorkforce?.departments.operations.morale).toBe(92);
   });
 });

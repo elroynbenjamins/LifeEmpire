@@ -10,6 +10,7 @@ import { getNetWorth, getPortfolioValue, getUnrealizedProfitLoss } from '../engi
 import { applyBusinessDebtPrincipalPrepayment, applyBusinessLoanPrincipalPayment, getBusinessLoanOutstandingPrincipal } from '../engine/businessDebtEngine';
 import { getEconomicCycleEffects, getPropertyCyclePurchaseMultiplier, inflated } from '../engine/economyEngine';
 import { BUSINESS_PROJECT_SLOT_2_GEM_COST, BUSINESS_UPGRADE_SLOT_2_GEM_COST, getBusinessUpgradeSlotLimit, getBusinessUpgradeWeeks } from '../engine/businessEngine';
+import type { MoraleActionTarget } from '../engine/businessEngine';
 import { createBusiness, generateCandidates, candidateToEmployee, getBusinessType, getUpgrade, calculateValuation, getTotalBusinessValue, getPlayerOwnershipPct, applyMoraleAction, startTraining, startProject, MIN_EMPLOYEES_REQUIRED, canStartBusinessExpansion, getBusinessLocationTemplate, getScaledLocationCosts, getBusinessDecisionChoiceCost, getAutomaticStrategicDecisionChoice } from '../engine/businessEngine';
 import { createProperty, renovateProperty, getTotalPropertyValue } from '../engine/propertyEngine';
 import { auctionToProperty, ensureAuctions, getInspectionCost, inspectAuction, playLiveAuctionTurn, startLiveAuction } from '../engine/auctionEngine';
@@ -298,7 +299,7 @@ interface GameStore extends GameState {
   hireCandidate: (businessId: string, candidateId: string) => void;
   cancelCandidatePool: (businessId: string) => void;
   fireEmployee: (businessId: string, employeeId: string) => void;
-  applyMoraleActionToBusiness: (businessId: string, actionId: string) => void;
+  applyMoraleActionToBusiness: (businessId: string, actionId: string, target?: MoraleActionTarget) => void;
   startEmployeeTraining: (businessId: string, employeeId: string, trainingId: string) => void;
   startBusinessProject: (businessId: string, projectId: string) => void;
   unlockBusinessProjectSlot: (businessId: string) => void;
@@ -4903,13 +4904,13 @@ const useGameStore = create<GameStore>((set, get) => ({
     saveGame(extractGameState({ ...state, businesses }), state.activeSlot);
   },
 
-  applyMoraleActionToBusiness: (businessId: string, actionId: string) => {
+  applyMoraleActionToBusiness: (businessId: string, actionId: string, target?: MoraleActionTarget) => {
     const state = get();
     const businesses = [...(state?.businesses ?? [])];
     const idx = businesses.findIndex((b) => b?.id === businessId);
     if (idx < 0) return;
     const biz = businesses[idx];
-    const result = applyMoraleAction(biz, actionId);
+    const result = applyMoraleAction(biz, actionId, target);
     if (!result.updatedBusiness) return;
     // Deduct only from the business account.
     let updatedBiz = result.updatedBusiness;
