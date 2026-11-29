@@ -2438,13 +2438,14 @@ export function startProject(
 
 /** Department morale uses the same ceiling as the weekly workforce simulation. */
 export const DEPARTMENT_MORALE_ACTION_CAP = 92;
+export type MoraleActionTarget = CorporateDepartmentId | 'named';
 
-export function getMoraleActionPreview(biz: OwnedBusiness, actionId: string, departmentId?: CorporateDepartmentId) {
+export function getMoraleActionPreview(biz: OwnedBusiness, actionId: string, target?: MoraleActionTarget) {
   const action = getMoraleAction(actionId);
   if (!action) return null;
-  const employees = departmentId ? [] : (biz.employees ?? []);
+  const employees = !target || target === 'named' ? (biz.employees ?? []) : [];
   const departments = Object.values(biz.corporateWorkforce?.departments ?? {})
-    .filter(department => department.headcount > 0 && (!departmentId || department.id === departmentId));
+    .filter(department => department && department.headcount > 0 && target !== 'named' && (!target || department.id === target));
   const employeeBoost = action.moraleBoost ?? 10;
   const departmentBoost = Math.round(employeeBoost / 2);
   const employeeGain = employees.reduce((max, employee) =>
@@ -2454,15 +2455,16 @@ export function getMoraleActionPreview(biz: OwnedBusiness, actionId: string, dep
   const participants = employees.length + departments.reduce((sum, department) => sum + department.headcount, 0);
   return {
     cost: Math.round((action.costPerEmployee ?? 0) * participants),
-    employeeBoost, departmentBoost, employeeGain, departmentGain,
+    employeeBoost, departmentBoost, employeeGain, departmentGain, participants,
+    departmentMoraleAfter: departments.map(department => ({ id: department.id, before: department.morale, after: Math.max(department.morale, Math.min(DEPARTMENT_MORALE_ACTION_CAP, department.morale + departmentBoost)) })),
     hasBenefit: employeeGain > 0 || departmentGain > 0,
     departmentIds: departments.map(department => department.id),
   };
 }
 
 /** Apply a morale action (payment from business balance). */
-export function applyMoraleAction(biz: OwnedBusiness, actionId: string, departmentId?: CorporateDepartmentId): { updatedBusiness: OwnedBusiness | null; cost: number } {
-  const preview = getMoraleActionPreview(biz, actionId, departmentId);
+export function applyMoraleAction(biz: OwnedBusiness, actionId: string, target?: MoraleActionTarget): { updatedBusiness: OwnedBusiness | null; cost: number } {
+  const preview = getMoraleActionPreview(biz, actionId, target);
   if (!preview?.hasBenefit) return { updatedBusiness: null, cost: 0 };
   const workforce = biz.corporateWorkforce;
   let corporateWorkforce = workforce;
@@ -2480,7 +2482,7 @@ export function applyMoraleAction(biz: OwnedBusiness, actionId: string, departme
   return {
     updatedBusiness: {
       ...biz,
-      employees: departmentId ? biz.employees : (biz.employees ?? []).map(employee => ({
+      employees: target && target !== 'named' ? biz.employees : (biz.employees ?? []).map(employee => ({
         ...employee,
         morale: Math.max(employee.morale ?? 50, Math.min(100, (employee.morale ?? 50) + preview.employeeBoost)),
       })),
