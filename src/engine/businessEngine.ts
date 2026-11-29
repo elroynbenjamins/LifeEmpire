@@ -1,4 +1,4 @@
-import { OwnedBusiness, BusinessEmployee, ActiveBusinessEvent, BusinessLoan, EmployeeCandidate, ActiveBusinessProject, BusinessExpenseBreakdown, EmployeeTier, EmployeeBuff, BusinessTimelineEntry, BusinessPendingDecision, BusinessPendingDecisionChoice, BusinessStrategicFocus, BusinessDelegationPolicy, HoldingCompany, HoldingSharedServiceId, EconomicCyclePhase } from '../types/game';
+import { OwnedBusiness, BusinessEmployee, ActiveBusinessEvent, BusinessLoan, EmployeeCandidate, ActiveBusinessProject, BusinessExpenseBreakdown, EmployeeTier, EmployeeBuff, BusinessTimelineEntry, BusinessPendingDecision, BusinessPendingDecisionChoice, BusinessStrategicFocus, BusinessDelegationPolicy, CorporateDepartmentId, HoldingCompany, HoldingSharedServiceId, EconomicCyclePhase } from '../types/game';
 import { HOLDING_SHARED_SERVICE_MAX_LEVEL, canChargeHoldingManagementFee, getHoldingManagementFeeForWeek, getHoldingSharedServiceEffects, getHoldingSharedServiceLevel, getHoldingSharedServiceUpgradeCost, normalizeHoldingSharedServices } from './holdingCompanyEngine';
 import { getIndustryEconomicCycleMultiplier } from './economyEngine';
 import { getBusinessDebtPrincipal, processScheduledBusinessLoanPayments } from './businessDebtEngine';
@@ -2436,22 +2436,58 @@ export function startProject(
   };
 }
 
-/** Apply a morale action (payment from business balance) */
-export function applyMoraleAction(biz: OwnedBusiness, actionId: string): { updatedBusiness: OwnedBusiness | null; cost: number } {
-  const action: any = getMoraleAction(actionId);
-  if (!action) return { updatedBusiness: null, cost: 0 };
-  const numEmp = biz.employees?.length ?? 0;
-  if (numEmp === 0) return { updatedBusiness: null, cost: 0 };
-  const cost = Math.round((action.costPerEmployee ?? 0) * numEmp);
-  const boost = action.moraleBoost ?? 10;
-  const updated: OwnedBusiness = {
-    ...biz,
-    employees: (biz.employees ?? []).map((e) => ({
-      ...e,
-      morale: Math.min(100, (e.morale ?? 50) + boost),
-    })),
+/** Department morale uses the same ceiling as the weekly workforce simulation. */
+export const DEPARTMENT_MORALE_ACTION_CAP = 92;
+
+export function getMoraleActionPreview(biz: OwnedBusiness, actionId: string, departmentId?: CorporateDepartmentId) {
+  const action = getMoraleAction(actionId);
+  if (!action) return null;
+  const employees = departmentId ? [] : (biz.employees ?? []);
+  const departments = Object.values(biz.corporateWorkforce?.departments ?? {})
+    .filter(department => department.headcount > 0 && (!departmentId || department.id === departmentId));
+  const employeeBoost = action.moraleBoost ?? 10;
+  const departmentBoost = Math.round(employeeBoost / 2);
+  const employeeGain = employees.reduce((max, employee) =>
+    Math.max(max, Math.min(employeeBoost, Math.max(0, 100 - (employee.morale ?? 50)))), 0);
+  const departmentGain = departments.reduce((max, department) =>
+    Math.max(max, Math.min(departmentBoost, Math.max(0, DEPARTMENT_MORALE_ACTION_CAP - department.morale))), 0);
+  const participants = employees.length + departments.reduce((sum, department) => sum + department.headcount, 0);
+  return {
+    cost: Math.round((action.costPerEmployee ?? 0) * participants),
+    employeeBoost, departmentBoost, employeeGain, departmentGain,
+    hasBenefit: employeeGain > 0 || departmentGain > 0,
+    departmentIds: departments.map(department => department.id),
   };
-  return { updatedBusiness: updated, cost };
+}
+
+/** Apply a morale action (payment from business balance). */
+export function applyMoraleAction(biz: OwnedBusiness, actionId: string, departmentId?: CorporateDepartmentId): { updatedBusiness: OwnedBusiness | null; cost: number } {
+  const preview = getMoraleActionPreview(biz, actionId, departmentId);
+  if (!preview?.hasBenefit) return { updatedBusiness: null, cost: 0 };
+  const workforce = biz.corporateWorkforce;
+  let corporateWorkforce = workforce;
+  if (workforce && preview.departmentIds.length > 0) {
+    const departments = { ...workforce.departments };
+    for (const id of preview.departmentIds) {
+      const department = departments[id];
+      departments[id] = {
+        ...department,
+        morale: Math.max(department.morale, Math.min(DEPARTMENT_MORALE_ACTION_CAP, department.morale + preview.departmentBoost)),
+      };
+    }
+    corporateWorkforce = { ...workforce, departments };
+  }
+  return {
+    updatedBusiness: {
+      ...biz,
+      employees: departmentId ? biz.employees : (biz.employees ?? []).map(employee => ({
+        ...employee,
+        morale: Math.max(employee.morale ?? 50, Math.min(100, (employee.morale ?? 50) + preview.employeeBoost)),
+      })),
+      corporateWorkforce,
+    },
+    cost: preview.cost,
+  };
 }
 
 /** Start training for an employee */
