@@ -52,6 +52,7 @@ function levelLabel(level: number): string {
 
 export default function EducationScreen() {
   const router = useRouter();
+  const activeSlot = useGameStore((s) => s.activeSlot);
   const cash = useGameStore((s) => s?.cash ?? 0);
   const currentCourseId = useGameStore((s) => s?.currentCourseId);
   const courseWeeksCompleted = useGameStore((s) => s?.courseWeeksCompleted ?? 0);
@@ -61,6 +62,7 @@ export default function EducationScreen() {
   const speedUpEducationWithAd = useGameStore((s) => s?.speedUpEducationWithAd);
   const getAdFreeEducationRewardUsage = useGameStore((s) => s.getAdFreeEducationRewardUsage);
   const [boostMessage, setBoostMessage] = useState('');
+  useEffect(() => { setBoostMessage(''); }, [activeSlot]);
   const [courseLevel, setCourseLevel] = useState<1 | 2 | 3>(1);
   const [showCompleted, setShowCompleted] = useState(false);
   const [showAllCourses, setShowAllCourses] = useState(false);
@@ -108,7 +110,7 @@ export default function EducationScreen() {
       title: 'Finish education now?',
       message: cost ? `Spend ${cost} ${cost === 1 ? 'Gem' : 'Gems'} to instantly complete this education?` : 'Use your daily supporter completion benefit?',
       confirmText: 'Complete',
-      onConfirm: () => setBoostMessage(speedUpEducationWithAd?.(completionQuote.courseId, completionQuote.cost) ? 'Education completed!' : 'The course, price or available benefit changed. Review the current offer.'),
+      onConfirm: () => setBoostMessage(speedUpEducationWithAd?.(completionQuote.courseId, completionQuote.cost, activeSlot) ? 'Education completed!' : 'The save, course, price or available benefit changed. Review the current offer.'),
     });
   };
 
