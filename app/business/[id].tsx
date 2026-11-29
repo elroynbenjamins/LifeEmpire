@@ -2514,7 +2514,7 @@ export default function BusinessDetailScreen() {
               <Pressable
                 accessibilityRole="button"
                 hitSlop={10}
-                style={[styles.slotMiniButton, styles.slotGemButton, (profile.prestigePoints ?? 0) < BUSINESS_PROJECT_SLOT_2_PP_COST && styles.disabledRow]}
+                style={[styles.slotMiniButton, styles.slotPPButton, (profile.prestigePoints ?? 0) < BUSINESS_PROJECT_SLOT_2_PP_COST && styles.disabledRow]}
                 disabled={(profile.prestigePoints ?? 0) < BUSINESS_PROJECT_SLOT_2_PP_COST}
                 accessibilityLabel={`Permanently unlock a second project slot for ${BUSINESS_PROJECT_SLOT_2_PP_COST} PP`}
                 onPress={() => confirmAction(
@@ -2524,7 +2524,7 @@ export default function BusinessDetailScreen() {
                 )}
               >
                 <Ionicons name="ribbon-outline" size={11} color={Colors.warning} />
-                <Text style={styles.slotGemButtonText}>{BUSINESS_PROJECT_SLOT_2_PP_COST} PP · Permanent</Text>
+                <Text style={styles.slotPPButtonText}>{BUSINESS_PROJECT_SLOT_2_PP_COST} PP · Permanent</Text>
               </Pressable>
             )}
             {biz.projectSlot2Unlocked && <Text style={styles.slotPermanentLabel}>2 permanent</Text>}
@@ -2784,7 +2784,7 @@ export default function BusinessDetailScreen() {
                 <Pressable
                   accessibilityRole="button"
                   hitSlop={10}
-                  style={[styles.slotMiniButton, styles.slotGemButton, (profile.prestigePoints ?? 0) < BUSINESS_UPGRADE_SLOT_2_PP_COST && styles.disabledRow]}
+                  style={[styles.slotMiniButton, styles.slotPPButton, (profile.prestigePoints ?? 0) < BUSINESS_UPGRADE_SLOT_2_PP_COST && styles.disabledRow]}
                   disabled={(profile.prestigePoints ?? 0) < BUSINESS_UPGRADE_SLOT_2_PP_COST}
                   accessibilityLabel={`Permanently unlock a second upgrade slot for ${BUSINESS_UPGRADE_SLOT_2_PP_COST} PP`}
                   onPress={() => confirmAction(
@@ -2794,7 +2794,7 @@ export default function BusinessDetailScreen() {
                   )}
                 >
                   <Ionicons name="ribbon-outline" size={11} color={Colors.warning} />
-                  <Text style={styles.slotGemButtonText}>{BUSINESS_UPGRADE_SLOT_2_PP_COST} PP · Permanent</Text>
+                  <Text style={styles.slotPPButtonText}>{BUSINESS_UPGRADE_SLOT_2_PP_COST} PP · Permanent</Text>
                 </Pressable>
               )}
               {biz.upgradeSlot2Unlocked && <Text style={styles.slotPermanentLabel}>2 permanent</Text>}
@@ -4515,14 +4515,14 @@ const styles = StyleSheet.create({
   corporateCost: { color: Colors.warning, fontSize: 9, fontWeight: '900' },
   slotAccessRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 5, backgroundColor: Colors.elevated, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 6, marginBottom: 7 },
   slotAccessStatus: { flexDirection: 'row', alignItems: 'center', gap: 4, flexGrow: 1 },
-  slotAccessText: { color: Colors.textSecondary, fontSize: 9, fontWeight: '800' },
-  slotMiniButton: { flexDirection: 'row', alignItems: 'center', gap: 3, borderWidth: 1, borderColor: `${Colors.info}55`, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 4 },
-  slotMiniButtonText: { color: Colors.info, fontSize: 8, fontWeight: '900' },
-  slotGemButton: { borderColor: `${Colors.warning}55`, backgroundColor: `${Colors.warning}08` },
-  slotGemButtonText: { color: Colors.warning, fontSize: 8, fontWeight: '900' },
-  slotTemporaryLabel: { color: Colors.info, fontSize: 8, fontWeight: '800' },
-  slotPermanentLabel: { color: Colors.primary, fontSize: 8, fontWeight: '800' },
-  slotMessage: { color: Colors.textMuted, fontSize: 8, marginBottom: 7 },
+  slotAccessText: { color: Colors.textSecondary, fontSize: 11, fontWeight: '800' },
+  slotMiniButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexShrink: 1, gap: 4, minHeight: 36, borderWidth: 1, borderColor: `${Colors.info}55`, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 6 },
+  slotMiniButtonText: { color: Colors.info, fontSize: 11, fontWeight: '800' },
+  slotPPButton: { borderColor: `${Colors.warning}55`, backgroundColor: `${Colors.warning}08` },
+  slotPPButtonText: { color: Colors.warning, fontSize: 11, fontWeight: '800' },
+  slotTemporaryLabel: { color: Colors.info, fontSize: 11, fontWeight: '800' },
+  slotPermanentLabel: { color: Colors.primary, fontSize: 11, fontWeight: '800' },
+  slotMessage: { color: Colors.textSecondary, fontSize: 11, lineHeight: 15, marginBottom: 7 },
   upgradeRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: Colors.cardBorder },
   upgradeInfo: { flex: 1 },
   upgradeName: { color: Colors.textPrimary, fontSize: 14, fontWeight: '600' },
