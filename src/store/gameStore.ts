@@ -298,7 +298,7 @@ interface GameStore extends GameState {
   hireCandidate: (businessId: string, candidateId: string) => void;
   cancelCandidatePool: (businessId: string) => void;
   fireEmployee: (businessId: string, employeeId: string) => void;
-  applyMoraleActionToBusiness: (businessId: string, actionId: string) => void;
+  applyMoraleActionToBusiness: (businessId: string, actionId: string, departmentId?: CorporateDepartmentId) => void;
   startEmployeeTraining: (businessId: string, employeeId: string, trainingId: string) => void;
   startBusinessProject: (businessId: string, projectId: string) => void;
   unlockBusinessProjectSlot: (businessId: string) => void;
@@ -4917,13 +4917,13 @@ const useGameStore = create<GameStore>((set, get) => ({
     saveGame(extractGameState({ ...state, businesses }), state.activeSlot);
   },
 
-  applyMoraleActionToBusiness: (businessId: string, actionId: string) => {
+  applyMoraleActionToBusiness: (businessId: string, actionId: string, departmentId?: CorporateDepartmentId) => {
     const state = get();
     const businesses = [...(state?.businesses ?? [])];
     const idx = businesses.findIndex((b) => b?.id === businessId);
     if (idx < 0) return;
     const biz = businesses[idx];
-    const result = applyMoraleAction(biz, actionId);
+    const result = applyMoraleAction(biz, actionId, departmentId);
     if (!result.updatedBusiness) return;
     // Deduct only from the business account.
     let updatedBiz = result.updatedBusiness;
