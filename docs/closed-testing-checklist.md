@@ -37,14 +37,14 @@ The first Google Play upload may need to be completed manually in Play Console. 
 ## Core acceptance test
 
 - [ ] New game, tutorial, saves, load, delete save, and restart.
-- [ ] Education completion, rewarded completion, part-time work, car delivery, job application, housing-gated promotions.
+- [ ] Education completion, Gem-funded instant completion, part-time work, car delivery, job application, housing-gated promotions.
 - [ ] Weekly and 20-week reports, tax bill, negative-cash recovery, statistics.
 - [ ] Stocks: buy, sell, dividends, realized P/L, market news and long-session behavior.
 - [ ] Bank: loans, deposits, maturity, interest, and Prestige modifiers.
 - [ ] Business: purchase, funding notice, recruitment cancellation/retry, employees, training, upgrades, events, loans, reputation, competitors, and locations.
 - [ ] Properties and auctions: inspection, 2–5 bidders, bid, win/loss, rent, renovation, and sale.
-- [ ] Ads: consent, five-per-day gem reward cap, education reward only after completion, scheduled interstitial, and Remove Ads behavior.
-- [ ] Billing: each gem product, duplicate protection, Remove Ads, and restore purchase.
+- [ ] Currency boosts: correct Gem/PP costs, insufficient balance, one-use slot consumption, legacy daily benefits, and uninterrupted week transitions.
+- [ ] Billing: each Gem product, duplicate protection, and restoration of previously purchased supporter benefits.
 - [ ] Offline launch, app background/restore, orientation, Android back action, and multiple screen sizes.
 
 ## Ad-free release gate
