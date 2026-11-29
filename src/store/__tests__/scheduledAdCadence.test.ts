@@ -4,7 +4,7 @@ import { INITIAL_GAME_STATE, INITIAL_PROFILE } from '../../types/game';
 jest.mock('../../utils/storage', () => ({ saveGame: jest.fn(), saveProfile: jest.fn() }));
 
 describe('scheduled ads', () => {
-  test.each([false, true])('queues an ad at week 80 with relationship mode %s', (relationshipModeEnabled) => {
+  test.each([false, true])('does not interrupt play at week 80 with relationship mode %s', (relationshipModeEnabled) => {
     useGameStore.setState({
       ...INITIAL_GAME_STATE,
       profile: { ...INITIAL_PROFILE, adsRemoved: false },
@@ -21,7 +21,7 @@ describe('scheduled ads', () => {
 
     useGameStore.getState().dismissSummary();
 
-    expect(useGameStore.getState().showScheduledAd).toBe(true);
+    expect(useGameStore.getState().showScheduledAd).toBe(false);
     expect(useGameStore.getState().showSummary).toBe(false);
   });
 

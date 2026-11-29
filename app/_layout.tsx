@@ -12,14 +12,12 @@ import SaveSlotPicker from '../src/components/SaveSlotPicker';
 import NegativeCashModal from '../src/components/NegativeCashModal';
 import PeriodReportModal from '../src/components/PeriodReportModal';
 import EventModal from '../src/components/EventModal';
-import ScheduledAdModal from '../src/components/ScheduledAdModal';
 import MainMenu from '../src/components/MainMenu';
 import GameDialog from '../src/components/GameDialog';
 import BusinessBalanceWarning from '../src/components/BusinessBalanceWarning';
 import TutorialModal from '../src/components/TutorialModal';
 import TutorialDock from '../src/components/TutorialDock';
 import ContentUpdateModal from '../src/components/ContentUpdateModal';
-import { initializeAdConsent } from '../src/services/adPrivacyManager';
 import EducationCareerReminderModal from '../src/components/EducationCareerReminderModal';
 import { ThemeProvider, useThemePreference } from '../src/theme/ThemeProvider';
 import DeathModal from '../src/components/DeathModal';
@@ -39,7 +37,6 @@ function RootContent() {
 
   useEffect(() => {
     loadSavedGame?.();
-    void initializeAdConsent();
   }, []);
   useEffect(() => { if (!isLoading) SplashScreen.hideAsync(); }, [isLoading]);
 
@@ -81,7 +78,6 @@ function RootContent() {
       <NegativeCashModal />
       <EventModal />
       <PeriodReportModal />
-      <ScheduledAdModal />
       <EducationCareerReminderModal />
       <RelationshipEventModal />
       <ReviewPromptModal />

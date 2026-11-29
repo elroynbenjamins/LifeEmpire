@@ -8,15 +8,14 @@ import {
   getAdFreeSlotRewardUsage,
   getGemRewardUsage,
 } from '../adRewardEntitlements';
-import { AD_CONFIG } from '../adConfig';
 
 describe('rewarded ad account entitlements', () => {
   const today = '2026-09-23';
 
-  test('standard players keep the normal rewarded-ad daily limit', () => {
+  test('standard players cannot claim retired rewards', () => {
     const usage = getGemRewardUsage(INITIAL_PROFILE, today);
-    expect(usage.limit).toBe(AD_CONFIG.DAILY_AD_LIMIT);
-    expect(usage.remaining).toBe(AD_CONFIG.DAILY_AD_LIMIT);
+    expect(usage.limit).toBe(0);
+    expect(usage.remaining).toBe(0);
   });
 
   test('Remove Ads owners receive one 20-Gem ad-free claim per day', () => {

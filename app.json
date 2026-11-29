@@ -1,7 +1,4 @@
 {
-  "react-native-google-mobile-ads": {
-    "android_app_id": "ca-app-pub-2222059903000796~8653871822"
-  },
   "expo": {
     "name": "Life Empire",
     "slug": "life-empire",
@@ -40,13 +37,6 @@
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true
           }
-        }
-      ],
-      [
-        "react-native-google-mobile-ads",
-        {
-          "androidAppId": "ca-app-pub-2222059903000796~8653871822",
-          "iosAppId": "ca-app-pub-3940256099942544~1458002511"
         }
       ],
       "expo-font",

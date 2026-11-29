@@ -1,5 +1,4 @@
 import { PlayerProfile } from '../types/game';
-import { AD_CONFIG } from './adConfig';
 
 export const REMOVE_ADS_DAILY_GEM_REWARD_LIMIT = 1;
 export const REMOVE_ADS_DAILY_GEM_REWARD_AMOUNT = 20;
@@ -11,7 +10,7 @@ export function getLocalDayKey(now = new Date()): string {
 }
 
 export function getGemRewardUsage(profile: PlayerProfile, dayKey = getLocalDayKey()) {
-  const limit = profile.adsRemoved ? REMOVE_ADS_DAILY_GEM_REWARD_LIMIT : AD_CONFIG.DAILY_AD_LIMIT;
+  const limit = profile.adsRemoved ? REMOVE_ADS_DAILY_GEM_REWARD_LIMIT : 0;
   const watchedToday = profile.rewardedGemClaimDate === dayKey
     ? Math.max(0, profile.rewardedGemClaimsToday ?? 0)
     : 0;

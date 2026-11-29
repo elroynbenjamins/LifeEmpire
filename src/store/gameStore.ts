@@ -44,7 +44,7 @@ import { getAchievementRewardSettlement } from '../engine/achievementEngine';
 import relationshipNamesData from '../data/relationship_names.json';
 import careerPathsData from '../data/career_paths.json';
 import companiesData from '../data/companies.json';
-import { AD_GEM_REWARD, GEM_CASH_RATE } from '../constants/rewards';
+import { GEM_CASH_RATE } from '../constants/rewards';
 import {
   REMOVE_ADS_DAILY_GEM_REWARD_AMOUNT,
   getAdFreeEducationRewardUsage as getProfileAdFreeEducationRewardUsage,
@@ -174,7 +174,7 @@ interface GameStore extends GameState {
   selectNewGameSlot: (slot: number) => Promise<void>;
 
   enrollCourse: (courseId: string) => void;
-  speedUpEducationWithAd: () => void;
+  speedUpEducationWithAd: () => boolean;
   applyForJob: (jobId: string) => void;
   quitJob: () => void;
 
@@ -302,9 +302,9 @@ interface GameStore extends GameState {
   startEmployeeTraining: (businessId: string, employeeId: string, trainingId: string) => void;
   startBusinessProject: (businessId: string, projectId: string) => void;
   unlockBusinessProjectSlot: (businessId: string) => void;
-  grantTemporaryBusinessProjectSlot: (businessId: string) => void;
+  grantTemporaryBusinessProjectSlot: (businessId: string) => boolean;
   unlockBusinessUpgradeSlot: (businessId: string) => void;
-  grantTemporaryBusinessUpgradeSlot: (businessId: string) => void;
+  grantTemporaryBusinessUpgradeSlot: (businessId: string) => boolean;
   startBusinessReinvestment: (businessId: string, area: BusinessReinvestmentArea) => void;
   startCorporateCapex: (businessId: string, projectId: string, financingMode?: 'cash' | 'project_finance') => void;
   drawCorporateRevolver: (businessId: string, amount: number) => void;
@@ -1106,34 +1106,31 @@ const useGameStore = create<GameStore>((set, get) => ({
     const state = get();
     if (!state.showSummary) return;
     const summary = state.lastSummary;
-    const globalWeek = ((state.year ?? 1) - 1) * 20 + (state.week ?? 1);
-    const scheduledAd = !state.profile.adsRemoved && globalWeek > 0 && globalWeek % 80 === 0;
     const hasBusinessEvent = !!summary?.lifeEvent && (summary.lifeEvent.type === 'choice' || summary.lifeEvent.type === 'opportunity');
     const hasRelationshipEvent = !!summary?.relationshipEventTitle && state.relationshipModeEnabled && !!state.relationshipState?.pendingEvent;
-    // At scheduled-ad weeks, queue choice events until the ad has been dismissed.
     if (hasBusinessEvent) {
       set({
         showSummary: false,
-        showEventModal: !scheduledAd,
+        showEventModal: true,
         pendingEvent: summary.lifeEvent,
-        showScheduledAd: scheduledAd,
+        showScheduledAd: false,
         showEducationCareerReminder: false,
       });
     } else if (hasRelationshipEvent) {
       set({
         showSummary: false,
-        showRelationshipEventModal: !scheduledAd,
-        showScheduledAd: scheduledAd,
+        showRelationshipEventModal: true,
+        showScheduledAd: false,
         showEducationCareerReminder: false,
       });
     } else {
-      set({ showSummary: false, showScheduledAd: scheduledAd, showEducationCareerReminder: !scheduledAd && !!state.educationCareerReminder });
+      set({ showSummary: false, showScheduledAd: false, showEducationCareerReminder: !!state.educationCareerReminder });
     }
   },
   dismissNegativeCash: () => set({ showNegativeCashModal: false }),
   dismissPeriodReport: () => {
     const state = get();
-    set({ showPeriodReport: false, periodReport: null, showEducationCareerReminder: !state.showScheduledAd && !!state.educationCareerReminder });
+    set({ showPeriodReport: false, periodReport: null, showEducationCareerReminder: !!state.educationCareerReminder });
   },
   openAnnualReport: (reportIndex = 0) => {
     const state = get();
@@ -1169,7 +1166,7 @@ const useGameStore = create<GameStore>((set, get) => ({
     if (state.lastSummary?.relationshipEventTitle && state.relationshipModeEnabled && state.relationshipState?.pendingEvent) {
       set({ showEventModal: false, pendingEvent: null, showRelationshipEventModal: true });
     } else {
-      set({ showEventModal: false, pendingEvent: null, showEducationCareerReminder: !state.showScheduledAd && !!state.educationCareerReminder });
+      set({ showEventModal: false, pendingEvent: null, showEducationCareerReminder: !!state.educationCareerReminder });
     }
   },
   handleEventChoice: (choiceIndex: number) => {
@@ -1320,25 +1317,26 @@ const useGameStore = create<GameStore>((set, get) => ({
 
   speedUpEducationWithAd: () => {
     const state = get();
-    if (!state.currentCourseId) return;
+    if (!state.currentCourseId) return false;
     const course = (coursesData as any[]).find((item) => item.id === state.currentCourseId);
-    if (!course) return;
+    if (!course) return false;
+    const benefit = getProfileAdFreeEducationRewardUsage(state.profile).available;
+    const cost = benefit ? 0 : 10;
+    if ((state.profile.gems ?? 0) < cost) return false;
     const rewards = applyEducationRewards(state.skills ?? {}, state.knowledge ?? {}, course);
-    const statistics = {
-      ...(state.statistics ?? INITIAL_STATISTICS),
-      coursesCompleted: (state.statistics?.coursesCompleted ?? 0) + 1,
-    };
-    const updates: any = {
-      currentCourseId: null,
-      courseWeeksCompleted: 0,
+    const statistics = { ...(state.statistics ?? INITIAL_STATISTICS), coursesCompleted: (state.statistics?.coursesCompleted ?? 0) + 1 };
+    const profile = { ...state.profile, gems: (state.profile.gems ?? 0) - cost,
+      ...(benefit ? { adFreeEducationRewardClaimDate: getLocalDayKey() } : {}) };
+    const updates = {
+      currentCourseId: null, courseWeeksCompleted: 0,
       completedCourses: [...(state.completedCourses ?? []), { courseId: course.id, name: course.name, completedWeek: state.week }],
-      skills: rewards.updatedSkills,
-      knowledge: rewards.updatedKnowledge,
-      statistics,
+      skills: rewards.updatedSkills, knowledge: rewards.updatedKnowledge, statistics,
       periodCoursesCompleted: (state.periodCoursesCompleted ?? 0) + 1,
     };
-    set(updates);
+    set({ ...updates, profile });
+    saveProfile(profile);
     saveGame(extractGameState({ ...state, ...updates }), state.activeSlot);
+    return true;
   },
 
   applyForJob: (jobId: string) => {
@@ -1520,9 +1518,9 @@ const useGameStore = create<GameStore>((set, get) => ({
   grantAdReward: () => {
     const state = get();
     const usage = getGemRewardUsage(state.profile);
-    if (usage.limitReached) return false;
+    if (!state.profile.adsRemoved || usage.limitReached) return false;
 
-    const rewardAmount = state.profile.adsRemoved ? REMOVE_ADS_DAILY_GEM_REWARD_AMOUNT : AD_GEM_REWARD;
+    const rewardAmount = REMOVE_ADS_DAILY_GEM_REWARD_AMOUNT;
     const profile = {
       ...state.profile,
       gems: (state.profile.gems ?? 0) + rewardAmount,
@@ -1541,21 +1539,8 @@ const useGameStore = create<GameStore>((set, get) => ({
   getAdFreeEducationRewardUsage: () => getProfileAdFreeEducationRewardUsage(get().profile),
 
   claimAdFreeEducationReward: () => {
-    const state = get();
-    const usage = getProfileAdFreeEducationRewardUsage(state.profile);
-    if (!state.profile.adsRemoved || !usage.available || !state.currentCourseId) return false;
-
-    const courseId = state.currentCourseId;
-    get().speedUpEducationWithAd();
-    const after = get();
-    const completed = !after.currentCourseId
-      && (after.completedCourses ?? []).some((course) => course.courseId === courseId);
-    if (!completed) return false;
-
-    const profile = { ...after.profile, adFreeEducationRewardClaimDate: getLocalDayKey() };
-    set({ profile });
-    saveProfile(profile);
-    return true;
+    if (!getProfileAdFreeEducationRewardUsage(get().profile).available) return false;
+    return get().speedUpEducationWithAd();
   },
 
   claimAdFreeBusinessSlotReward: (businessId: string, kind: 'project' | 'upgrade') => {
@@ -2954,7 +2939,7 @@ const useGameStore = create<GameStore>((set, get) => ({
 
   dismissRelationshipEventModal: () => {
     const state = get();
-    set({ showRelationshipEventModal: false, showEducationCareerReminder: !state.showScheduledAd && !!state.educationCareerReminder });
+    set({ showRelationshipEventModal: false, showEducationCareerReminder: !!state.educationCareerReminder });
   },
 
   handleRelationshipEventChoice: (choiceIndex) => {
@@ -3427,6 +3412,7 @@ const useGameStore = create<GameStore>((set, get) => ({
 
   grantBusinessCapacityAdUnlock: () => {
     const state = get();
+    if (!state.profile.adsRemoved) return false;
     const profile = claimBusinessCapacityReward(state.profile, getLocalDayKey());
     if (!profile) return false;
     set({ profile });
@@ -5276,13 +5262,17 @@ const useGameStore = create<GameStore>((set, get) => ({
     const state = get();
     const businesses = [...(state.businesses ?? [])];
     const idx = businesses.findIndex((business) => business.id === businessId);
-    if (idx < 0) return;
+    if (idx < 0) return false;
     const business = businesses[idx];
     const activeCount = (business.activeProjects ?? []).filter((project) => !project.resolved).length;
-    if (business.projectSlot2Unlocked || business.temporaryProjectSlot2 || activeCount !== 1) return;
+    if (business.projectSlot2Unlocked || business.temporaryProjectSlot2 || activeCount !== 1) return false;
     businesses[idx] = { ...business, temporaryProjectSlot2: true };
-    set({ businesses });
+    if ((state.profile.gems ?? 0) < 5) return false;
+    const profile = { ...state.profile, gems: (state.profile.gems ?? 0) - 5 };
+    set({ businesses, profile });
+    saveProfile(profile);
     saveGame(extractGameState({ ...state, businesses }), state.activeSlot);
+    return true;
   },
 
   unlockBusinessUpgradeSlot: (businessId: string) => {
@@ -5302,13 +5292,17 @@ const useGameStore = create<GameStore>((set, get) => ({
     const state = get();
     const businesses = [...(state.businesses ?? [])];
     const idx = businesses.findIndex((business) => business.id === businessId);
-    if (idx < 0) return;
+    if (idx < 0) return false;
     const business = businesses[idx];
     const activeCount = Number(!!business.activeUpgrade) + Number(!!business.secondaryActiveUpgrade);
-    if (business.upgradeSlot2Unlocked || business.temporaryUpgradeSlot2 || activeCount !== 1) return;
+    if (business.upgradeSlot2Unlocked || business.temporaryUpgradeSlot2 || activeCount !== 1) return false;
     businesses[idx] = { ...business, temporaryUpgradeSlot2: true };
-    set({ businesses });
+    if ((state.profile.gems ?? 0) < 5) return false;
+    const profile = { ...state.profile, gems: (state.profile.gems ?? 0) - 5 };
+    set({ businesses, profile });
+    saveProfile(profile);
     saveGame(extractGameState({ ...state, businesses }), state.activeSlot);
+    return true;
   },
 
   startBusinessExpansion: (businessId: string, templateId: string) => {
