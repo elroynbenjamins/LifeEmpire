@@ -46,3 +46,11 @@ The first Google Play upload may need to be completed manually in Play Console. 
 - [ ] Ads: consent, five-per-day gem reward cap, education reward only after completion, scheduled interstitial, and Remove Ads behavior.
 - [ ] Billing: each gem product, duplicate protection, Remove Ads, and restore purchase.
 - [ ] Offline launch, app background/restore, orientation, Android back action, and multiple screen sizes.
+
+## Ad-free release gate
+
+- Build a new Android App Bundle from the validated main branch. Inspect the merged manifest and dependencies for absence of the advertising SDK, consent SDK and AD_ID permission; test installation and upgrade from the previous production version on a real device.
+- Verify education completion, temporary slots, company capacity, daily login, legacy supporter restoration and Gem purchases on the installed build, including offline gameplay and insufficient balances.
+- Coordinate rollout with the updated Life Empire website privacy policy and app-specific terms (website branch `life-empire-ad-free-policy`). Do not change shared advertising configuration for other games.
+- In Google Play Console, change the Contains ads declaration to No and review the Data safety answers against the final native build and billing SDK. Retire the former permanent supporter SKU from new sales without revoking existing ownership or restoration.
+- Publish the revised public policy and listing when the ad-free version is released. Retain the former policy for older installed versions where applicable.
